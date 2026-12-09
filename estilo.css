@@ -1,0 +1,172 @@
+:root { --fondo: #0d0f10; --panel: #1d2124; --borde: #3c4348; --texto: #e6e4df; --suave: #949a9f; --amarillo: #ffd24a; --bien: #4fbf6a; --mal: #e0463c; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--fondo); color: var(--texto); font: 16px/1.4 system-ui, -apple-system, Segoe UI, sans-serif; min-height: 100vh; }
+main { max-width: 1000px; margin: 0 auto; padding: 16px; }
+body.en-juego main { max-width: none; padding: 0; }
+h1 { font-size: 44px; margin: 8px 0 0; letter-spacing: 4px; color: var(--amarillo); }
+h2, h3 { margin: 0 0 8px; }
+button { font: inherit; cursor: pointer; border-radius: 6px; border: 1px solid var(--borde); background: #2e3438; color: var(--texto); padding: 8px 14px; }
+button.grande { font-size: 20px; padding: 12px 22px; background: var(--amarillo); color: #111; border: none; font-weight: 700; }
+button.gordo { font-weight: 800; padding: 10px 16px; }
+button.activo { background: var(--amarillo); color: #111; }
+input { font: inherit; padding: 10px 12px; border-radius: 6px; border: 1px solid var(--borde); background: #0a0c0d; color: var(--texto); }
+.fila { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 6px 0; }
+.fila.arriba { align-items: flex-start; gap: 18px; flex-wrap: nowrap; }
+#puesto canvas#sonar { width: 260px; height: 260px; }
+.tarjeta { background: var(--panel); border: 1px solid var(--borde); border-radius: 10px; padding: 16px; margin: 12px 0; }
+.suave { color: var(--suave); }
+.codigo { font-size: 44px; font-weight: 800; letter-spacing: 8px; color: var(--amarillo); }
+.asientos li { margin: 6px 0; font-size: 18px; }
+.aviso { position: fixed; left: 50%; top: 20px; transform: translateX(-50%); background: #000c; padding: 10px 18px; border-radius: 8px; z-index: 50; }
+.oculto { display: none !important; }
+.bien { color: var(--bien); } .mal { color: var(--mal); }
+
+#vista { position: fixed; inset: 0; }
+#vista canvas { display: block; cursor: grab; }
+#hud { position: fixed; top: 0; left: 0; right: 0; display: flex; gap: 18px; align-items: center; padding: 8px 14px; background: #000a; z-index: 5; flex-wrap: wrap; }
+.medidor { display: flex; gap: 8px; align-items: center; font-weight: 800; }
+.barra-ruido, .barra-agua { width: 200px; height: 18px; background: #222; border: 1px solid #555; position: relative; }
+.barra-ruido div { height: 100%; background: #7a7; } .barra-ruido div.alto { background: #e33; }
+.barra-ruido i { position: absolute; top: -3px; bottom: -3px; width: 2px; background: #fff; }
+.barra-agua div { height: 100%; background: #37c; }
+#ruido-txt { min-width: 120px; font-size: 13px; }
+#cajas { font-weight: 800; color: var(--amarillo); font-size: 18px; }
+#dondeestoy { color: #ccc; }
+#hud #sonido { padding: 4px 10px; font-size: 13px; }
+#hud .hueco-voz { margin-left: auto; }
+.controles-voz { display: inline-flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 13px; }
+.controles-voz button { padding: 4px 10px; font-size: 13px; }
+.controles-voz button.callado { background: #7a2a22; color: #fff; }
+.controles-voz input[type=range] { width: 90px; vertical-align: middle; }
+#mensajes { position: fixed; top: 52px; left: 14px; z-index: 5; pointer-events: none; }
+.msg { background: #000b; padding: 4px 10px; margin: 3px 0; border-radius: 4px; font-weight: 600; }
+.msg.alarma { color: #ff6a50; font-size: 20px; } .msg.mal { color: #ff6a50; } .msg.bien { color: var(--bien); }
+#pista { position: fixed; left: 50%; top: 45%; transform: translateX(-50%); background: #000c; padding: 8px 16px; border-radius: 6px; font-size: 20px; font-weight: 700; color: var(--amarillo); z-index: 5; pointer-events: none; }
+#puesto { position: fixed; left: 50%; bottom: 10px; transform: translateX(-50%); background: #16191bf2; border: 2px solid #555; border-radius: 10px; padding: 12px 16px; z-index: 6; max-width: 96vw; }
+#puesto canvas { border: 1px solid #333; }
+.etq { font-size: 12px; font-weight: 800; color: var(--suave); letter-spacing: 1px; }
+.indicador { background: #050605; border: 1px solid #333; padding: 6px 12px; margin-bottom: 6px; min-width: 150px; }
+.indicador b { font: 700 30px/1.1 ui-monospace, Menlo, monospace; color: #9f9; }
+.cruz { display: grid; grid-template-columns: repeat(3, 84px); gap: 4px; margin-top: 6px; }
+.cruz [data-b="0,-1"] { grid-column: 2; } .cruz [data-b="-1,0"] { grid-column: 1; } .cruz [data-b="0,1"] { grid-column: 2; }
+.leyenda { width: 230px; flex-shrink: 0; font-size: 14px; }
+.linea { flex-wrap: nowrap; margin: 4px 0; }
+.linea .nombre { width: 150px; flex-shrink: 0; font-weight: 800; line-height: 1.15; }
+.energia { width: 340px; flex-shrink: 0; }
+.fila.motor { flex-wrap: nowrap; }
+.fila.motor .etq { width: 110px; flex-shrink: 0; }
+.indicador b { white-space: nowrap; }
+.indicador.ancho { min-width: 390px; }
+#puesto h3 { margin-bottom: 4px; }
+.puntos { font-size: 22px; min-width: 50px; text-align: center; color: var(--amarillo); }
+.apagar { background: #a01810; color: #fff; font-size: 22px; font-weight: 900; padding: 22px 26px; border: 3px solid #f44; }
+.apagar.activo { background: #2a6; border-color: #6f6; color: #fff; }
+#fin { position: fixed; inset: 0; display: grid; place-items: center; background: #000a; z-index: 20; }
+#fin .tarjeta { min-width: 360px; text-align: center; }
+#fin h2 { font-size: 40px; }
+
+/* ---------- Arte «chatarra soviética de juguete»: el panel del puesto como aparato viejo ---------- */
+#puesto { --metal: #4f6a57; --oxido: #7a5132; --hueso: #e8dfc4; --ambar: #e6a23c; --chapa: "DIN Condensed", "Bahnschrift", "Arial Narrow", Impact, system-ui, sans-serif;
+  color: var(--hueso); border: 3px solid #26332b; border-radius: 14px; padding: 16px 22px 14px;
+  background:
+    radial-gradient(circle at 12px 12px, #1a231d 0 5px, #6d8a75 5.5px 6.5px, transparent 7px),
+    radial-gradient(circle at calc(100% - 12px) 12px, #1a231d 0 5px, #6d8a75 5.5px 6.5px, transparent 7px),
+    radial-gradient(circle at 12px calc(100% - 12px), #1a231d 0 5px, #6d8a75 5.5px 6.5px, transparent 7px),
+    radial-gradient(circle at calc(100% - 12px) calc(100% - 12px), #1a231d 0 5px, #6d8a75 5.5px 6.5px, transparent 7px),
+    radial-gradient(ellipse 90px 50px at 96% 8%, #7a5132cc, transparent 70%),
+    radial-gradient(ellipse 130px 40px at 30% 101%, #7a5132b0, transparent 70%),
+    radial-gradient(ellipse 60px 80px at 0% 55%, #7a513290, transparent 70%),
+    linear-gradient(178deg, #58755f, #4f6a57 40%, #435b4a);
+  box-shadow: inset 0 2px 0 #7f9c86, inset 0 -3px 0 #2c3b31, 0 10px 30px #000c; }
+#puesto h3 { display: inline-block; margin: 0 0 10px 10px; padding: 3px 14px 1px; background: #141a17; border: 2px solid #8d7426; border-radius: 3px; color: var(--amarillo);
+  font: 700 24px/1.2 var(--chapa); letter-spacing: 2px; }
+#puesto h3 .suave { font: 600 14px/1 system-ui, sans-serif; letter-spacing: 0; color: var(--hueso); }
+#puesto h3.mal { color: #ff6a50; border-color: #a01810; }
+/* teclas de baquelita */
+#puesto button { background: linear-gradient(#2c332f, #1a1f1c); color: var(--hueso); border: 2px solid #0c0f0d; border-bottom-width: 5px; border-radius: 8px; font-weight: 800; }
+#puesto button:active { border-bottom-width: 2px; transform: translateY(3px); }
+#puesto button.activo { background: linear-gradient(#f3b85a, #e6a23c); color: #1a1408; border-color: #6e4a12; }
+/* etiquetas de cinta de rotular y lecturas en tira de fósforo */
+#puesto .etq { display: inline-block; background: #111; color: #f1efe6; padding: 2px 7px 1px; border-radius: 2px; letter-spacing: 2px; margin-bottom: 4px; }
+#puesto .suave[id] { margin-top: 6px; padding: 4px 9px; background: #07110b; border: 2px solid #1f2b24; border-radius: 4px; color: #8dfaa6; font: 700 13px/1.3 ui-monospace, Menlo, Consolas, monospace; max-width: 300px; min-height: 26px; }
+#puesto div.suave:not([id]) { color: #dfe6d4; }
+#puesto .indicador { background: #07110b; border: 4px solid #171c19; border-radius: 10px; box-shadow: inset 0 0 12px #000; }
+#puesto .indicador b { color: #8dfaa6; text-shadow: 0 0 8px #3fcf7388; }
+#puesto .puntos { color: var(--ambar); text-shadow: 0 0 8px #e6a23c88; }
+/* pantalla redonda de fósforo con aro gordo, y la cámara como un monitor pequeño */
+#puesto canvas { border: none; }
+#puesto canvas#sonar { box-sizing: border-box; border: 9px solid #171c19; border-radius: 50%; background: #031208; box-shadow: 0 0 0 2px #080b09, 0 0 22px #3fcf7366, inset 0 0 18px #000; }
+#puesto canvas#camara { box-sizing: content-box; border: 8px solid #171c19; border-radius: 16px; box-shadow: 0 0 0 2px #080b09, inset 0 0 18px #000; }
+/* los dos botones gordos: rojo el que hace ruido, verde la pinza */
+#puesto #pulso, #puesto #pinza { border-radius: 999px; border: 3px solid #0e120f; border-bottom-width: 8px; color: #fff; text-shadow: 0 1px 2px #0009; box-shadow: 0 0 0 5px #171c19; }
+#puesto #pulso { display: block; margin: 12px auto 4px; padding: 12px 22px; font-size: 17px; background: radial-gradient(circle at 35% 25%, #ff8d7e, #e0483c 55%, #a52a20); }
+#puesto #pinza { background: radial-gradient(circle at 35% 25%, #9af0b8, #3fcf73 55%, #1f8f48); color: #06200f; text-shadow: none; padding: 8px 6px; }
+#puesto #pulso:active, #puesto #pinza:active { border-bottom-width: 3px; transform: translateY(5px); }
+#puesto .cruz { margin: 10px 4px 0; gap: 6px; }
+/* la leyenda: una nota de papel pegada con cinta americana */
+#puesto .leyenda { position: relative; background: #e8dfc4; color: #1d2530; padding: 18px 14px 12px; margin-top: 6px; transform: rotate(1.3deg); box-shadow: 2px 4px 10px #0008; font-size: 14px; line-height: 1.45;
+  background-image: repeating-linear-gradient(#0000 0 21px, #7a51321f 21px 22px); }
+#puesto .leyenda b:first-child { font: 700 19px/1 "Bradley Hand", "Segoe Print", "Marker Felt", "Comic Sans MS", cursive; }
+#puesto .leyenda span { background: #14201a; border-radius: 3px; padding: 0 5px; font-weight: 800; }
+#puesto .leyenda::before, #puesto .leyenda::after { content: ""; position: absolute; top: -9px; width: 74px; height: 22px; background: #9aa09ae8; box-shadow: 0 1px 3px #0006; }
+#puesto .leyenda::before { left: -16px; transform: rotate(-24deg); } #puesto .leyenda::after { right: -16px; transform: rotate(21deg); }
+#puesto .apagar { border-radius: 999px; background: radial-gradient(circle at 35% 25%, #ff8d7e, #e0483c 55%, #8f1d14); border: 3px solid #0e120f; border-bottom-width: 9px; box-shadow: 0 0 0 6px #171c19; color: #fff; }
+#puesto .apagar.activo { background: radial-gradient(circle at 35% 25%, #9af0b8, #3fcf73 55%, #1f8f48); color: #06200f; }
+/* barra de arriba y avisos, del mismo aparato */
+#hud { background: linear-gradient(#1b2420f2, #121915f2); border-bottom: 2px solid #2c3b31; color: #e8dfc4; }
+#hud .medidor span { font: 700 18px/1 "DIN Condensed", "Bahnschrift", "Arial Narrow", Impact, system-ui, sans-serif; letter-spacing: 2px; }
+.barra-ruido, .barra-agua { background: #07110b; border: 2px solid #0c0f0d; border-radius: 3px; box-shadow: inset 0 0 6px #000; }
+.barra-ruido div { background: #3fcf73; } .barra-ruido div.alto { background: #e0483c; }
+#pista.abajo { top: auto; bottom: 26px; font-size: 18px; background: #141a17ee; border: 2px solid #8d7426; }
+
+/* ---------- pantalla de sala y finales, con la misma chapa ---------- */
+body { background: #1b2420 radial-gradient(ellipse at 50% -10%, #2c3b31 0, #1b2420 60%) fixed; color: #e8dfc4; }
+h1 { font: 700 64px/1 "DIN Condensed", "Bahnschrift", "Arial Narrow", Impact, system-ui, sans-serif; letter-spacing: 8px; color: var(--amarillo); display: inline-block; padding: 10px 22px 4px; margin: 14px 0 4px; background: #141a17; border: 3px solid #8d7426; border-radius: 4px; }
+.tarjeta { position: relative; color: #e8dfc4; border: 3px solid #26332b; border-radius: 14px; padding: 20px 24px;
+  background:
+    radial-gradient(circle at 13px 13px, #1a231d 0 5px, #6d8a75 5.5px 6.5px, transparent 7px),
+    radial-gradient(circle at calc(100% - 13px) 13px, #1a231d 0 5px, #6d8a75 5.5px 6.5px, transparent 7px),
+    radial-gradient(circle at 13px calc(100% - 13px), #1a231d 0 5px, #6d8a75 5.5px 6.5px, transparent 7px),
+    radial-gradient(circle at calc(100% - 13px) calc(100% - 13px), #1a231d 0 5px, #6d8a75 5.5px 6.5px, transparent 7px),
+    radial-gradient(ellipse 120px 50px at 94% 6%, #7a5132b0, transparent 70%),
+    radial-gradient(ellipse 160px 40px at 22% 101%, #7a513299, transparent 70%),
+    linear-gradient(178deg, #4d6753, #435b4a 45%, #384d3f);
+  box-shadow: inset 0 2px 0 #7f9c86, inset 0 -3px 0 #2c3b31, 0 10px 30px #0009; }
+.tarjeta .suave, .suave { color: #b9c4b3; }
+.tarjeta b { color: #fff3c9; }
+button { background: linear-gradient(#2c332f, #1a1f1c); color: #e8dfc4; border: 2px solid #0c0f0d; border-bottom-width: 5px; border-radius: 8px; font-weight: 800; }
+button:active { border-bottom-width: 2px; transform: translateY(3px); }
+button.grande { border-radius: 999px; border: 3px solid #0e120f; border-bottom-width: 8px; color: #06200f; background: radial-gradient(circle at 35% 25%, #9af0b8, #3fcf73 55%, #1f8f48); box-shadow: 0 0 0 5px #171c19; padding: 12px 28px; margin: 6px; }
+input { background: #07110b; border: 3px solid #171c19; border-radius: 6px; color: #8dfaa6; font: 700 18px ui-monospace, Menlo, Consolas, monospace; box-shadow: inset 0 0 10px #000; }
+.codigo { display: inline-block; padding: 4px 18px 0 26px; background: #07110b; border: 4px solid #171c19; border-radius: 8px; color: #8dfaa6; font-family: ui-monospace, Menlo, Consolas, monospace; text-shadow: 0 0 12px #3fcf7388; box-shadow: inset 0 0 14px #000; }
+.asientos { list-style: none; padding: 0; }
+.asientos li { padding: 6px 12px; margin: 6px 0; background: #141a17; border-left: 6px solid var(--amarillo); border-radius: 3px; }
+.aviso { background: #141a17f2; border: 2px solid #8d7426; color: #e8dfc4; font-weight: 700; }
+#fin { background: #050807cc; }
+#fin .tarjeta { min-width: 420px; padding: 28px 34px; }
+#fin h2 { font: 700 66px/1 "DIN Condensed", "Bahnschrift", "Arial Narrow", Impact, system-ui, sans-serif; letter-spacing: 6px; display: inline-block; padding: 10px 22px 2px; background: #141a17; border-radius: 4px; border: 3px solid currentColor; margin-bottom: 14px; }
+#fin h2.bien { color: #3fcf73; text-shadow: 0 0 18px #3fcf7388; } #fin h2.mal { color: #e0483c; text-shadow: 0 0 18px #e0483c88; }
+#fin #fin-txt { font-size: 19px; }
+.msg { background: #141a17e6; border-left: 5px solid #8d7426; border-radius: 3px; } .msg.alarma, .msg.mal { border-left-color: #e0483c; } .msg.bien { border-left-color: #3fcf73; }
+/* punto de mira y ayuda del ratón */
+#mira { position: fixed; left: 50%; top: 50%; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: #e8dfc4cc; box-shadow: 0 0 0 2px #0008; z-index: 5; pointer-events: none; transition: transform .08s; }
+#mira.sobre { background: #ffd24a; transform: scale(1.9); box-shadow: 0 0 0 2px #000a, 0 0 10px #ffd24a; }
+#ayuda { position: fixed; right: 12px; bottom: 10px; z-index: 5; pointer-events: none; font-size: 13px; font-weight: 700; color: #e8dfc4; background: #141a17cc; padding: 3px 9px; border-radius: 4px; }
+#ayuda:empty { display: none; }
+
+/* tanda 4: fuera no hay nada pintado (solo lo que te gritan); por el periscopio, un círculo */
+body.fuera #hud, body.fuera #mira, body.peri #hud { display: none; }
+body.fuera #mensajes { opacity: .8; }
+body.peri #vista::after { content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 4; background: radial-gradient(circle at 50% 50%, transparent 0 34vmin, #000 36vmin); }
+
+/* tripulantes: elegir en la sala */
+.elegir .fila { align-items: flex-start; gap: 14px; }
+#hueco-muestra { flex: 0 0 150px; height: 190px; background: radial-gradient(circle at 50% 60%, #22302a, #0f1512 70%); border-radius: 10px; }
+#muestra { display: block; }
+.opciones { display: flex; flex-direction: column; gap: 8px; flex: 1; min-width: 180px; }
+button.tripulante { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; padding: 10px 12px; }
+button.tripulante span { font-size: 13px; font-weight: normal; }
+button.tripulante.elegido { outline: 3px solid var(--amarillo, #e6a23c); }
+.asientos .color { display: inline-block; width: 14px; height: 14px; border-radius: 50%; margin-right: 8px; vertical-align: -1px; }
+
+.sin-voz { font-size: 12px; padding: 1px 6px; border-radius: 4px; background: #3a3428; color: #c9c2a8; margin-left: 4px; }
