@@ -3,13 +3,14 @@
 import { crearEscena } from './escena.js';
 import { efecto, actualizar as actualizarSonido, alternarSonido, sonidoActivo } from './sonido.js';
 import { crearPartida, paso, aplicar, bot, andar, fondo, salaDe, SALAS, CONSOLAS, ESTANTES, ALMACEN, NIVEL, LARGO, VEL_ANDAR, FICHAS, OBJETIVO, UMBRAL, FINALES, fichasUsadas, hayFuego, sistemas, herramientaDe, TUBOS, dondeValvula, PUERTA_X } from './logica.js';
-import { zonaDe, velEn, PASOS, RANGO, MAMPAROS, SUELO_Y, AIRE, AJUSTES, topeSentina, pieOcupado, bajoAgua } from './barco.js';
+import { zonaDe, velEn, PASOS, RANGO, MAMPAROS, SUELO_Y, AIRE, AJUSTES, topeSentina, pieOcupado, bajoAgua, nivelAgua } from './barco.js';
 import { PECIO, BUZO, ancla, suelo, buzoDe } from './buzo.js';
 import { CATALOGO, IDS, tripulante, COLORES } from './tripulantes.js';
 import { tripulanteValido, vozParaMandar, nivelVoz } from './gente.js';
 import { pedirMicro, estadoMicro, vozAhora, fingirVoz, flujoMicro, silenciar, silenciado } from './voz.js';
 import * as llamada from './llamada.js';
 import * as THREE from 'three';
+import * as mando from './mando.js';
 
 const $app = document.getElementById('app');
 const params = new URLSearchParams(location.search);
@@ -31,7 +32,7 @@ if (!miId) { miId = Math.random().toString(36).slice(2, 10); try { sessionStorag
 let p = null, miAsiento = -1, anfitrion = null, codigo = '', pantalla = 'inicio';
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 function aviso(texto, ms = 2500) {
-  const a = document.getElementById('aviso'); a.textContent = texto; a.classList.remove('oculto');
+  const a = document.getElementById('aviso'); a.innerHTML = mando.ayuda(texto, mando.enModoMando()); a.classList.remove('oculto');
   clearTimeout(aviso.t); aviso.t = setTimeout(() => a.classList.add('oculto'), ms);
 }
 
@@ -281,12 +282,15 @@ function pintarInicio() {
         <input id="codigo" placeholder="CÓDIGO" maxlength="4" size="7" value="${esc(sala)}" style="text-transform:uppercase;letter-spacing:4px">
         <button class="${sala ? 'grande' : ''}" id="entrar">Entrar en la sala</button>
       </div>
+      ${mando.tecladoHTML()}
     </div>`;
+  mando.enganchaTeclado($app);
   document.getElementById('crear')?.addEventListener('click', () => crearSala());
   document.getElementById('entrar').addEventListener('click', () => entrar(document.getElementById('codigo').value));
 }
 function guardarNombre() {
   const el = document.getElementById('nombre'); if (el) nombre = el.value.trim();
+  if (!nombre && mando.enModoMando()) nombre = 'Marinero';   // con el mando se puede saltar el nombre
   if (!nombre) { aviso('Pon tu nombre'); return false; }
   try { localStorage.setItem('submarino-nombre', nombre); } catch {}
   return true;
@@ -317,7 +321,7 @@ function pintarSala() {
       <p class="suave" id="micro">${MIC}</p>
       <p class="hueco-voz"></p><p class="suave">Os oís dentro del juego: en la sala, todos a todo volumen; en el barco, más bajo cuanto más lejos, y al buzo solo por el teléfono del cable. Mejor con cascos.</p>
     </div>
-    <div class="tarjeta">${EXPLICA}<p class="suave">Controles: haz clic en la vista y mira moviendo el ratón (Esc lo suelta). W A S D para andar y desplazarte de lado. Clic para pulsar aquello a lo que apunta el punto del centro: los botones y teclas de tu puesto; las notas pegadas te dicen qué hace cada cosa. E para coger herramientas y (mantenida) para arreglar. M silencia tu micro.</p></div>`;
+    <div class="tarjeta">${EXPLICA}<p class="suave">Controles: haz clic en la vista y mira moviendo el ratón (Esc lo suelta). W A S D para andar y desplazarte de lado. Clic para pulsar aquello a lo que apunta el punto del centro: los botones y teclas de tu puesto; las notas pegadas te dicen qué hace cada cosa. E para coger herramientas y (mantenida) para arreglar. M silencia tu micro.</p><p class="solo-mando">Con mando: joystick izquierdo para andar, derecho para mirar, ${mando.rombo('abajo')} (o el gatillo derecho) para usar y, mantenido, arreglar. ${mando.rombo('derecha')} deja el periscopio, ${mando.rombo('izquierda')} la linterna del buzo, Select silencia el micro y Start enseña los botones (y los arregla si llegan cambiados).</p></div>`;
   document.getElementById('copiar').onclick = () => { navigator.clipboard?.writeText(enlace); aviso('Enlace copiado'); };
   document.getElementById('empezar') && (document.getElementById('empezar').onclick = () => manejar(0, { t: 'empezar', id: miId }));
   for (const b of document.querySelectorAll('button.tripulante')) b.onclick = () => elegir(b.dataset.id);
@@ -375,6 +379,7 @@ function montarJuego() {
   lienzo.addEventListener('pointerdown', (ev) => { arrastre = { x: ev.clientX, y: ev.clientY, movido: 0 }; botonAbajo = true; });
   addEventListener('pointerup', (ev) => { botonAbajo = false; if (arrastre && arrastre.movido < 6 && ev.target === lienzo) { accionar(); capturar(); } arrastre = null; });
   addEventListener('pointermove', (ev) => {
+    if (Math.abs(ev.movementX) + Math.abs(ev.movementY) > 2) mando.modo(false);
     if (capturado && yo?.peri) { yo.prot += ev.movementX * 0.0016; yo.pmira = Math.max(-0.9, Math.min(0.4, (yo.pmira ?? 0) - ev.movementY * 0.0016)); return; }
     if (capturado && yo) { yo.destino = null; yo.rot += ev.movementX * 0.0024; yo.mira = Math.max(-1.25, Math.min(1.25, (yo.mira || 0) - ev.movementY * 0.0024)); return; }
     raton = { x: ev.clientX, y: ev.clientY, dentro: ev.target === lienzo };
@@ -392,29 +397,29 @@ function montarJuego() {
     const e = p.e;
     // lo que apunta el ratón, y las pantallas del sonar (solo se pintan si estás en esa sala)
     const sala = salaDe(yo.x, yo.n), zona = yo.sube || yo.fuera || yo.peri ? null : zonaDe(yo.x, yo.n).id;
-    const centro = capturado || MIRA_CENTRO, caja = lienzo.getBoundingClientRect();
+    const centro = capturado || MIRA_CENTRO || mando.enModoMando(), caja = lienzo.getBoundingClientRect();
     if (e.fin && capturado) document.exitPointerLock();
     apuntado = e.fin || !zona ? escena.apuntar(-9, -9, null) : centro ? escena.apuntar(caja.left + caja.width / 2, caja.top + caja.height / 2, zona) : raton.dentro ? escena.apuntar(raton.x, raton.y, zona) : escena.apuntar(-9, -9, null);
     if (centro && apuntado?.puesto) apuntado = null; // con cámara libre no hace falta «ponerse al puesto»
     document.getElementById('mira').classList.toggle('oculto', !centro); document.getElementById('mira').classList.toggle('sobre', !!apuntado);
-    document.getElementById('ayuda').textContent = capturado ? 'Esc: soltar el ratón' : MIRA_CENTRO ? '' : 'Clic en la vista: mirar con el ratón';
+    document.getElementById('ayuda').textContent = mando.enModoMando() ? 'Start: los botones del mando' : capturado ? 'Esc: soltar el ratón' : MIRA_CENTRO ? '' : 'Clic en la vista: mirar con el ratón';
     if (apuntado?.puesto) { const a = escena.asiento(apuntado.sala); if (a && Math.abs(yo.x - a.x) < 0.5 && Math.abs(yo.z - a.z) < 0.5) apuntado = null; } // ya estás al puesto
     escena.canvas.style.cursor = apuntado ? 'pointer' : 'grab';
     if (sala === 0) { pintarSonar(e, escena.lienzos.sonar); pintarCamara(e, escena.lienzos.camara); escena.refrescar(); }
     escena.pintar(e, yo, miAsiento, p.jugadores.map((j) => j.nombre), ahora / 1000, gente());
     // mantener pulsado (clic o E) sobre la manivela: se gira mientras dure
-    if (apuntado?.mantener && (botonAbajo || teclas.has('e')) && ahora - ultimoGiro > 250 && Math.abs(yo.x - apuntado.cerca) < 1.5) {
+    if (apuntado?.mantener && (botonAbajo || teclas.has('e') || usaMando) && ahora - ultimoGiro > 250 && Math.abs(yo.x - apuntado.cerca) < 1.5) {
       ultimoGiro = ahora; const a = typeof apuntado.accion === 'function' ? apuntado.accion(e) : apuntado.accion; if (a.t !== 'nada') enviar(a);
     }
     pintarHud(e);
-    actualizarSonido(e, yo);
+    actualizarSonido(e, yo, { suelo: SUELO_Y[yo.n ?? 0], mojado: e.agua > 0.5 && nivelAgua(e.agua) > SUELO_Y[yo.n ?? 0] + 0.03, sumergido: !yo.fuera && bajoAgua({ x: yo.x, n: yo.n, sube: yo.sube }, e.agua) });
     requestAnimationFrame(fotograma);
   };
   requestAnimationFrame(fotograma);
 }
 addEventListener('keydown', (ev) => {
   if (ev.target.tagName === 'INPUT') return;
-  const k = ev.key.toLowerCase(); teclas.add(k);
+  const k = ev.key.toLowerCase(); teclas.add(k); mando.modo(false);
   if (k === 'e' && !ev.repeat) usarE(true);
   if (k === 'm' && !ev.repeat && codigo && !/input/i.test(ev.target?.tagName || '') && estadoMicro() !== 'no' && estadoMicro() !== 'no hay') alternarMicro();
   if (k === 'f' && !ev.repeat && yo?.fuera && pantalla === 'juego') enviar({ t: 'luz' });
@@ -442,9 +447,9 @@ let ultimoBpos = 0;
 function moverFuera(dt) {
   const b = buzoDe(p.e, miAsiento); if (!b || b.estado !== 'fuera') return;
   const giro = (teclas.has('arrowleft') ? -1 : 0) + (teclas.has('arrowright') ? 1 : 0); yo.rot += giro * 1.8 * dt;
-  const lado = (teclas.has('d') ? 1 : 0) - (teclas.has('a') ? 1 : 0), avance = (teclas.has('w') || teclas.has('arrowup') ? 1 : 0) - (teclas.has('s') || teclas.has('arrowdown') ? 1 : 0);
+  const { lado, avance } = ejesAndar();
   if (avance || lado) {
-    const n = avance && lado ? Math.SQRT1_2 : 1, dx = (Math.cos(yo.rot) * avance - Math.sin(yo.rot) * lado) * n, dz = (Math.sin(yo.rot) * avance + Math.cos(yo.rot) * lado) * n;
+    const n = 1, dx = (Math.cos(yo.rot) * avance - Math.sin(yo.rot) * lado) * n, dz = (Math.sin(yo.rot) * avance + Math.cos(yo.rot) * lado) * n;
     let x = yo.fx + dx * BUZO.vel * dt, z = yo.fz + dz * BUZO.vel * dt;
     const A = ancla(p.e), d = Math.hypot(x - A.x, z - A.z);
     if (d > BUZO.cable - 0.5) { x = A.x + (x - A.x) * ((BUZO.cable - 0.5) / d); z = A.z + (z - A.z) * ((BUZO.cable - 0.5) / d); }   // el cable no da más
@@ -504,7 +509,7 @@ function moverme(dt) {
   if (BOT) return moverBot(dt);
   { const j = p.e.jugadores[miAsiento]; if (j.perdido || j.desmayo > p.e.t) return; }
   if (yo.fuera) return moverFuera(dt);
-  if (yo.peri) { const g = (teclas.has('arrowleft') ? -1 : 0) + (teclas.has('arrowright') ? 1 : 0); yo.prot += g * 1.2 * dt; if ([...teclas].some((k) => 'wasd'.includes(k) || k === 'arrowup' || k === 'arrowdown')) yo.peri = false; return; }
+  if (yo.peri) { const g = (teclas.has('arrowleft') ? -1 : 0) + (teclas.has('arrowright') ? 1 : 0); yo.prot += g * 1.2 * dt; if ([...teclas].some((k) => 'wasd'.includes(k) || k === 'arrowup' || k === 'arrowdown') || Math.hypot(ejesMando.lx, ejesMando.ly) > 0.6) yo.peri = false; return; }
   if (yo.sube) { // en la escala: te lleva sola, sin marear (la vista sigue libre)
     const pp = PASOS.find((q) => q.id === yo.sube.id), s = yo.sube;
     s.t += dt; const f = Math.min(1, s.t / pp.dur), suave = f * f * (3 - 2 * f);
@@ -518,15 +523,14 @@ function moverme(dt) {
     let dr = d.rot - yo.rot; dr = Math.atan2(Math.sin(dr), Math.cos(dr));
     yo.x += (d.x - yo.x) * f; yo.z += (d.z - yo.z) * f; yo.rot += dr * f; yo.mira = (yo.mira || 0) + (d.mira - (yo.mira || 0)) * f;
     if (Math.abs(d.x - yo.x) < 0.01 && Math.abs(dr) < 0.01) yo.destino = null;
-    if ([...teclas].some((k) => 'wasd'.includes(k) || k.startsWith('arrow'))) yo.destino = null;
+    if ([...teclas].some((k) => 'wasd'.includes(k) || k.startsWith('arrow')) || Math.hypot(ejesMando.lx, ejesMando.ly, ejesMando.rx, ejesMando.ry) > 0.05) yo.destino = null;
   }
   // W/S andan, A/D desplazan de lado (como en cualquier juego de PC); las flechas ← → giran, por si no hay ratón
   const giro = (teclas.has('arrowleft') ? -1 : 0) + (teclas.has('arrowright') ? 1 : 0);
   yo.rot += giro * 2.2 * dt;
-  const lado = (teclas.has('d') ? 1 : 0) - (teclas.has('a') ? 1 : 0);
-  const avance = (teclas.has('w') || teclas.has('arrowup') ? 1 : 0) - (teclas.has('s') || teclas.has('arrowdown') ? 1 : 0);
+  const { lado, avance } = ejesAndar();
   if (avance || lado) {
-    const n = avance && lado ? Math.SQRT1_2 : 1, dx = (Math.cos(yo.rot) * avance - Math.sin(yo.rot) * lado) * n, dz = (Math.sin(yo.rot) * avance + Math.cos(yo.rot) * lado) * n;
+    const n = 1, dx = (Math.cos(yo.rot) * avance - Math.sin(yo.rot) * lado) * n, dz = (Math.sin(yo.rot) * avance + Math.cos(yo.rot) * lado) * n;
     const v = velEn(yo.x, yo.n), [x0, x1] = RANGO[yo.n];
     let x = Math.max(x0, Math.min(x1, yo.x + dx * v * dt));
     // en la sentina no se adelanta a nadie (alejarse siempre se puede, así que nunca te quedas encajado)
@@ -540,7 +544,7 @@ function moverme(dt) {
     { const j = p.e.jugadores[miAsiento]; if (yo.n === 1 && yo.x > 21.4 && p.e.esclusa?.fuera && j.lleva === 'traje' && performance.now() - (yo.sale || 0) > 1000) { yo.sale = performance.now(); enviar({ t: 'salir' }); } }
     if (AJUSTES.puerta && yo.n === 0) { if (dx > 0 && yo.x > PUERTA_X - 0.25 && yo.x < PUERTA_X + 0.1) yo.x = Math.min(yo.x, PUERTA_X - 0.25); if (dx < 0 && yo.x < PUERTA_X + 0.25 && yo.x > PUERTA_X - 0.1) yo.x = Math.max(yo.x, PUERTA_X + 0.25); }   // puerta cerrada (chapuza)
   }
-  if (teclas.has('e')) usarE(false);
+  if (teclas.has('e') || usaMando) usarE(false);
   mandarPos();
 }
 function mandarPos() {
@@ -619,7 +623,7 @@ function pintarHud(e) {
     else if (b.estado === 'desmayado') pista = 'Sin aire… Que te recojan con el CARRETE';
     else if (Math.hypot(yo.fx - PECIO.puerta.x, yo.fz - PECIO.puerta.z) < 2.4) pista = b.tocado ? 'PUERTA DEL PECIO: cerrada a cal y canto (la palanqueta, en la tanda 5)' : 'E: tocar la PUERTA DEL PECIO';
     else if (Math.hypot(yo.fx - A.x, yo.fz - A.z) < 2.6) pista = e.esclusa.fuera ? 'E: entrar en la ESCLUSA' : 'La PUERTA AL MAR está cerrada';
-    const $p = document.getElementById('pista'); $p.textContent = pista; $p.classList.toggle('oculto', !pista); $p.classList.remove('abajo');
+    const $p = document.getElementById('pista'); ponerAyuda($p, pista); $p.classList.toggle('oculto', !pista); $p.classList.remove('abajo');
     const msgs2 = e.mensajes.slice(-3).filter((m) => e.t - m.t < 25), $m2 = document.getElementById('mensajes'), c2 = msgs2.map((m) => m.t).join();
     if ($m2.dataset.clave !== c2) { $m2.dataset.clave = c2; $m2.innerHTML = msgs2.map((m) => `<div class="msg ${m.tipo}">${esc(m.txt)}</div>`).join(''); }
     return;
@@ -634,7 +638,7 @@ function pintarHud(e) {
 
   else if (cerca && !apuntado && Math.abs(yo.x - cerca[1]) < 0.9) pista = j.lleva === cerca[0] ? `E: dejar ${cerca[0]}` : `E: coger ${cerca[0] === 'parche' ? 'un PARCHE' : 'el EXTINTOR'}`;
   const sobre = !pista && apuntado ? (typeof apuntado.rotulo === 'function' ? apuntado.rotulo(e) : apuntado.rotulo) : '';
-  const $p = document.getElementById('pista'); $p.textContent = pista || sobre; $p.classList.toggle('oculto', !(pista || sobre)); $p.classList.toggle('abajo', !!sobre);
+  const $p = document.getElementById('pista'); ponerAyuda($p, pista || sobre); $p.classList.toggle('oculto', !(pista || sobre)); $p.classList.toggle('abajo', !!sobre);
   // fin
   const $fin = document.getElementById('fin');
   if (e.fin && $fin.classList.contains('oculto')) {
@@ -707,6 +711,88 @@ function pintarCamara(e, c) {
   g.fillStyle = '#ccc'; g.font = '11px monospace'; g.fillText(`REC ${Math.round(e.sub.y)}m`, 6, 14);
 }
 
+// ================= MANDO =================
+// mando.js lo lee; aquí se convierte en lo mismo que hacen teclado y ratón (W A S D, mirar, E, F, M).
+let ejesMando = { lx: 0, ly: 0, rx: 0, ry: 0 }, usaMando = false, mandoAntes = null, crudoAntes = [], navDir = '', navT = 0, tickAntes = performance.now(), ultimoFoco = null;
+const QUIETO = { lx: 0, ly: 0, rx: 0, ry: 0 };
+function ejesAndar() {   // teclado y joystick izquierdo juntos, sin pasar de 1
+  let lado = (teclas.has('d') ? 1 : 0) - (teclas.has('a') ? 1 : 0) + ejesMando.lx;
+  let avance = (teclas.has('w') || teclas.has('arrowup') ? 1 : 0) - (teclas.has('s') || teclas.has('arrowdown') ? 1 : 0) - ejesMando.ly;
+  const m = Math.hypot(lado, avance); if (m > 1) { lado /= m; avance /= m; }
+  return { lado, avance };
+}
+function ponerAyuda(el, txt) { const html = mando.ayuda(txt, mando.enModoMando()); if (el.dataset.html !== html) { el.dataset.html = html; el.innerHTML = html; } }
+function usarMando() {   // el botón de abajo: como E, y sobre las teclas de un puesto, como el clic
+  if (pantalla !== 'juego' || !p?.e || p.e.fin || !yo) return;
+  if (!yo.fuera && !yo.peri && !yo.sube && apuntado && !apuntado.mantener && apuntado.cerca == null && !apuntado.paso) return accionar();
+  usarE(true);
+}
+const selectorDe = (el) => el?.id ? '#' + el.id : el?.dataset?.id ? `[data-id="${el.dataset.id}"]` : el?.dataset?.tecla ? `[data-tecla="${el.dataset.tecla}"]` : null;
+function navegar(raiz, dir, elegir) {
+  const lista = mando.enfocables(raiz); if (!lista.length) return;
+  let act = document.activeElement;
+  if (!lista.includes(act)) {   // nada elegido (pantalla nueva o repintada): el de antes si sigue, o el principal
+    const antes = ultimoFoco && raiz.querySelector(ultimoFoco);
+    act = (antes && lista.includes(antes) && antes) || lista.find((el) => el.matches('#otra, #empezar, #crear, #entrar.grande, #rombo-vivo')) || lista[0];
+    mando.enfocar(act); return;
+  }
+  ultimoFoco = selectorDe(act);
+  if (dir) {
+    if (act.type === 'range' && dir[0]) { act.value = Number(act.value) + dir[0] * Number(act.step || 1); act.dispatchEvent(new Event('input')); return; }
+    const v = mando.vecino(act, lista, dir[0], dir[1]); if (v) { mando.enfocar(v); ultimoFoco = selectorDe(v); }
+    return;
+  }
+  if (elegir) {
+    if (act.tagName === 'INPUT') { const t = raiz.querySelector('[data-tecla]'); if (t && mando.enModoMando()) mando.enfocar(t); return; }
+    if (act.id !== 'rombo-vivo') act.click();
+  }
+}
+function tickMando() {
+  requestAnimationFrame(tickMando);
+  const ahora = performance.now(), dt = Math.min(0.1, (ahora - tickAntes) / 1000); tickAntes = ahora;
+  const gp = mando.mandoConectado();
+  if (!gp) { ejesMando = QUIETO; usaMando = false; mandoAntes = null; crudoAntes = []; return; }
+  const crudo = gp.buttons.map((q) => q.pressed || q.value > 0.5), antesCrudo = crudoAntes; crudoAntes = crudo;
+  const l = mando.leer(gp, mando.cambioActual()), nuevos = mando.pulsados(mandoAntes, l); mandoAntes = l;
+  const mueve = Math.hypot(l.lx, l.ly, l.rx, l.ry) > 0;
+  if (crudo.some((b, i) => b && !antesCrudo[i]) || mueve) mando.modo(true);
+  if (!mando.enModoMando()) { ejesMando = QUIETO; usaMando = false; return; }
+  const n = (k) => nuevos.includes(k);
+  // el panel «Mando» (Start)
+  if (mando.panelAbierto()) {
+    ejesMando = QUIETO; usaMando = false;
+    mando.manejarPanel(gp, antesCrudo);
+    if (mando.aprendiendoAhora() || !mando.panelAbierto()) return;
+    if (n('start')) return mando.cerrarPanel();
+    return navegarCon(document.getElementById('panel-mando'), l, n, ahora);
+  }
+  if (n('start')) return mando.abrirPanel();
+  if (n('select') && codigo && estadoMicro() !== 'no' && estadoMicro() !== 'no hay') alternarMicro();
+  const jugando = pantalla === 'juego' && p?.e && !p.e.fin && yo;
+  if (!jugando) { ejesMando = QUIETO; usaMando = false; const raiz = pantalla === 'juego' ? document.querySelector('#fin:not(.oculto)') : $app; return raiz && navegarCon(raiz, l, n, ahora); }
+  // jugando
+  ejesMando = { lx: l.lx, ly: l.ly, rx: l.rx, ry: l.ry };
+  usaMando = l.b.abajo || l.b.R2;
+  const curva = (v) => v * Math.abs(v) * 0.6 + v * 0.4;   // fino cerca del centro, rápido al fondo
+  if (l.rx || l.ry) {
+    if (yo.peri) { yo.prot += curva(l.rx) * 1.3 * dt; yo.pmira = Math.max(-0.9, Math.min(0.4, (yo.pmira ?? 0) - curva(l.ry) * 0.9 * dt)); }
+    else { yo.destino = null; yo.rot += curva(l.rx) * 2.8 * dt; yo.mira = Math.max(-1.25, Math.min(1.25, (yo.mira || 0) - curva(l.ry) * 2.0 * dt)); }
+  }
+  if (n('abajo') || n('R2')) usarMando();
+  if (n('derecha') && yo.peri) yo.peri = false;
+  if (n('izquierda') && yo.fuera) enviar({ t: 'luz' });
+}
+function navegarCon(raiz, l, n, ahora) {
+  const b = l.b, dir = b.cruzArriba || l.ly < -0.5 ? [0, -1] : b.cruzAbajo || l.ly > 0.5 ? [0, 1] : b.cruzIzquierda || l.lx < -0.5 ? [-1, 0] : b.cruzDerecha || l.lx > 0.5 ? [1, 0] : null;
+  const clave = dir ? dir.join() : '';
+  let mover = null;
+  if (clave && clave !== navDir) { mover = dir; navT = ahora + 380; } else if (clave && ahora > navT) { mover = dir; navT = ahora + 140; }
+  navDir = clave;
+  navegar(raiz, mover, n('abajo') || n('derecha') || n('R2'));
+}
+window.__mando = mando;   // para las pruebas
+
 // ---------- arranque ----------
 pintar();
+requestAnimationFrame(tickMando);
 window.__sub = () => ({ p, yo, miAsiento, escena });

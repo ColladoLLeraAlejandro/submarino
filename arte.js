@@ -3,6 +3,8 @@
 // Paleta aprobada: metal verde apagado, óxido marrón, rojo y verde de botón, ámbar, hueso y fondo casi negro verdoso.
 import * as THREE from 'three';
 import { sistemas, fichasUsadas, FICHAS, UMBRAL, hayFuego } from './logica.js';
+import { esCartel, CARTELES_NUEVOS } from './miedo.js';
+import { TENSION } from './tension.js';
 
 export const PALETA = { metal: '#4f6a57', oxido: '#7a5132', rojo: '#e0483c', verde: '#3fcf73', ambar: '#e6a23c', hueso: '#e8dfc4', fondo: '#1b2420', cobre: '#b87333', fosforo: '#7dff9a' };
 const MANO = '"Bradley Hand", "Segoe Print", "Marker Felt", "Comic Sans MS", cursive';
@@ -80,15 +82,28 @@ function sueloRejilla() {
 // Rótulo de chapa: placa oscura atornillada con letras de plantilla. Sin luz propia no se leería a oscuras: es MeshBasic.
 export function placa(texto, w, h, { color = '#ffd24a', fondo = '#141a17', letra = 0.62 } = {}) {
   const [c, g] = lienzo(Math.round(512 * (w / h) / 4) * 2, 256), W = c.width;
+  const gastada = CARTELES_NUEVOS;   // sin marco dorado ni amarillo: chapa oscura con letra clara y comida
+  if (gastada) { fondo = '#141b1a'; if (color === '#ffd24a') color = '#aaa48a'; }
   g.fillStyle = fondo; g.fillRect(0, 0, W, 256);
-  g.strokeStyle = color; g.globalAlpha = 0.55; g.lineWidth = 6; g.strokeRect(12, 12, W - 24, 232); g.globalAlpha = 1;
+  if (gastada) { g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 8; g.strokeRect(4, 4, W - 8, 248); }
+  else { g.strokeStyle = color; g.globalAlpha = 0.55; g.lineWidth = 6; g.strokeRect(12, 12, W - 24, 232); g.globalAlpha = 1; }
   g.fillStyle = color; g.font = `700 ${Math.round(256 * letra)}px ${CHAPA}`; g.textAlign = 'center'; g.textBaseline = 'middle';
   g.fillText(texto, W / 2, 136, W - 90);
-  g.fillStyle = '#6b6f66'; for (const [x, y] of [[26, 26], [W - 26, 26], [26, 230], [W - 26, 230]]) { g.beginPath(); g.arc(x, y, 9, 0, 7); g.fill(); }
-  return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: textura(c) }));
+  if (gastada) { g.fillStyle = fondo; for (let i = 0; i < W / 5; i++) { g.globalAlpha = 0.5 + Math.random() * 0.5; g.fillRect(Math.random() * W, 40 + Math.random() * 180, 2 + Math.random() * 9, 1 + Math.random() * 4); } g.globalAlpha = 1; }
+  g.fillStyle = gastada ? '#3a403c' : '#6b6f66'; for (const [x, y] of [[26, 26], [W - 26, 26], [26, 230], [W - 26, 230]]) { g.beginPath(); g.arc(x, y, 9, 0, 7); g.fill(); }
+  return esCartel(new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: textura(c) })), 'placa');
 }
 // Nota de papel escrita a mano y pegada con cinta. tachado: una palabra que alguien corrigió.
+let texChapita = null;
 export function nota(lineas, w, h, { tachado = null, papel = PALETA.hueso, giro = 0.04, letra = MANO } = {}) {
+  if (CARTELES_NUEVOS && lineas.length === 1 && !tachado && String(lineas[0]).length <= 18) return placa(String(lineas[0]), w, h, { letra: 0.5 });   // etiqueta corta: se queda escrita, en chapa
+  if (CARTELES_NUEVOS) {   // en vez del papel, una chapita de instrucciones; lo que decía sale en pantalla al mirarla de cerca
+    if (!texChapita) { const [c, g] = lienzo(128, 88); const gd = g.createLinearGradient(0, 0, 0, 88); gd.addColorStop(0, '#b89a58'); gd.addColorStop(1, '#7a5c26'); g.fillStyle = gd; g.fillRect(0, 0, 128, 88);
+      g.strokeStyle = 'rgba(40,26,8,.8)'; g.lineWidth = 5; g.strokeRect(4, 4, 120, 80); g.fillStyle = 'rgba(40,26,8,.75)'; for (const [y, a] of [[24, 84], [40, 70], [56, 80], [72, 52]]) g.fillRect(22, y - 3, a, 6);
+      for (const x of [11, 117]) { g.beginPath(); g.arc(x, 44, 4, 0, 7); g.fill(); } texChapita = textura(c); }
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(0.13, 0.09), new THREE.MeshBasicMaterial({ map: texChapita, color: 0xa8a090 }));
+    return esCartel(m, 'laton', (tachado ? `«${tachado}», tachado. ` : '') + lineas.join(' ').replace(/\s+/g, ' '));
+  }
   const [c, g] = lienzo(512, Math.round(512 * h / w)), H = c.height;
   g.fillStyle = papel; g.fillRect(0, 0, 512, H);
   g.fillStyle = 'rgba(120,90,40,.10)'; for (let i = 0; i < 9; i++) g.fillRect(0, (i * 53) % H, 512, 14);
@@ -101,7 +116,7 @@ export function nota(lineas, w, h, { tachado = null, papel = PALETA.hueso, giro 
   g.fillStyle = 'rgba(150,156,150,.92)'; g.save(); g.translate(34, 12); g.rotate(-0.6); g.fillRect(-60, -15, 120, 30); g.restore();
   g.save(); g.translate(478, 12); g.rotate(0.6); g.fillRect(-60, -15, 120, 30); g.restore();
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: textura(c), color: 0xbdbdbd }));
-  m.rotation.z = giro; return m;
+  m.rotation.z = giro; return esCartel(m, 'nota');
 }
 
 // ---------- el casco: lo comparten las tres salas ----------
@@ -129,6 +144,39 @@ const mat = () => MAT || (MAT = {
   oscura: M(0x191e1b, { roughness: 0.5, metalness: 0.4 }), cromo: M(0xc9ced0, { metalness: 0.8, roughness: 0.3 }),
   rojo: M(0xe0483c, { roughness: 0.5 }), tinta: luz(0x1a1a18),
 });
+
+// ---------- el juguete de hojalata (dirección D): esmalte de color, latón y crema ----------
+// esmalte de cada puesto: sonar azul, timón rojo, máquinas verde agua (contrastan con el forro de su sala)
+const ESMALTE = [0x2f6fd8, 0xd8452f, 0x22a08f];
+let MATJ = null;
+const matJ = () => MATJ || (MATJ = {
+  laton: M(0xd9a441, { roughness: 0.3, metalness: 0.85, emissive: 0x4a3008, emissiveIntensity: 0.35 }),
+  crema: M(0xe4d3ad, { roughness: 0.5, metalness: 0.1, emissive: 0xe4d3ad, emissiveIntensity: 0.03 }),
+  cristal: new THREE.MeshStandardMaterial({ color: 0xd8f0ff, transparent: true, opacity: 0.13, roughness: 0.03, metalness: 0.3, depthWrite: false }),
+  goma: M(0x221d1a, { roughness: 0.8 }), oscuro: M(0x1d1a18, { roughness: 0.5, metalness: 0.3, side: THREE.DoubleSide }),
+  invisible: new THREE.MeshBasicMaterial({ visible: false }),   // solo para el clic: no se dibuja
+});
+const esmalte = (c) => M(c, { roughness: 0.3, metalness: 0.35, emissive: c, emissiveIntensity: 0.07 });
+// funde piezas del mismo material en una sola (una llamada de dibujo): [[geometría, x, y, z, rx, ry, rz], ...]
+const O3 = new THREE.Object3D();
+function fundir(piezas) {
+  const pos = [], nor = [], uv = [];
+  for (const [g0, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0] of piezas) {
+    const g = g0.index ? g0.toNonIndexed() : g0.clone(); O3.position.set(x, y, z); O3.rotation.set(rx, ry, rz); O3.updateMatrix(); g.applyMatrix4(O3.matrix);
+    pos.push(...g.attributes.position.array); nor.push(...g.attributes.normal.array); uv.push(...(g.attributes.uv?.array || new Float32Array(g.attributes.position.count * 2)));
+  }
+  const r = new THREE.BufferGeometry(); r.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); r.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); r.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  return r;
+}
+// placa de latón grabada: el nombre del aparato, pequeño, como en un juguete (luz propia tenue para leerse a oscuras)
+export function placaLaton(texto, w, h, { tinta = '#3a2608' } = {}) {
+  const [c, g] = lienzo(Math.round(256 * (w / h) / 2) * 2, 128), W = c.width;
+  const gd = g.createLinearGradient(0, 0, 0, 128); gd.addColorStop(0, '#f3cf72'); gd.addColorStop(0.5, '#d6a443'); gd.addColorStop(1, '#a8772a');
+  g.fillStyle = gd; g.fillRect(0, 0, W, 128); g.strokeStyle = 'rgba(70,45,10,.7)'; g.lineWidth = 5; g.strokeRect(7, 7, W - 14, 114);
+  g.fillStyle = tinta; g.font = `700 ${Math.round(128 * 0.66)}px ${CHAPA}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(texto, W / 2, 70, W - 50);
+  g.fillStyle = 'rgba(70,45,10,.8)'; for (const x of [20, W - 20]) { g.beginPath(); g.arc(x, 64, 7, 0, 7); g.fill(); }
+  return esCartel(new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: textura(c), color: 0xb8b0a0 })), 'laton');
+}
 
 // Tira de fósforo: una lectura de texto que cambia (una o dos líneas). Luz propia: se lee a oscuras.
 export function tira(w, h, { color = '#8dfaa6', px = 384 } = {}) {
@@ -160,8 +208,10 @@ export function reloj(titulo, r, { rojo = null, marcas = null } = {}) {
   for (let i = 0; i <= 10; i++) { const a = A0 + (i / 10) * BARRIDO; g.beginPath(); g.moveTo(128 + Math.cos(a) * 84, 128 + Math.sin(a) * 84); g.lineTo(128 + Math.cos(a) * 110, 128 + Math.sin(a) * 110); g.stroke(); }
   g.fillStyle = '#2a2a26'; g.textAlign = 'center'; g.font = `700 34px ${CHAPA}`; g.fillText(titulo, 128, 204, 150);
   if (marcas) { g.font = `700 24px ${CHAPA}`; g.fillText(marcas[0], 76, 152); g.fillText(marcas[1], 172, 152); }
-  k.cil(r * 1.15, 0.06, mat().oscura, 0, 0, 0, grupo, 26).rotation.x = Math.PI / 2;
+  k.cil(r * 1.1, 0.06, mat().oscura, 0, 0, -0.002, grupo, 26).rotation.x = Math.PI / 2;
+  k.pon(new THREE.TorusGeometry(r * 1.06, r * 0.09, 8, 28), matJ().laton, 0, 0, 0.04);
   k.pon(new THREE.CircleGeometry(r, 26), new THREE.MeshBasicMaterial({ map: textura(c), color: 0xbcbcbc }), 0, 0, 0.035);
+  { const cr = k.pon(new THREE.SphereGeometry(r * 1.5, 18, 5, 0, Math.PI * 2, 0, 0.72), matJ().cristal, 0, 0, 0.045 - r * 1.5 * Math.cos(0.72)); cr.rotation.x = Math.PI / 2; cr.renderOrder = 2; }
   const aguja = new THREE.Group(); aguja.position.z = 0.04; grupo.add(aguja);
   k.caja(r * 0.86, r * 0.08, 0.004, mat().tinta, r * 0.34, 0, 0, aguja);
   k.pon(new THREE.CircleGeometry(r * 0.12, 10), mat().tinta, 0, 0, 0.045);
@@ -185,7 +235,7 @@ function taller(inter, sala) {
   const registra = (m, id, accion, rotulo) => { m.userData = { ...m.userData, id, accion, rotulo, sala }; inter.push(m); return m; };
   // botón gordo redondo
   const boton = (g, { r = 0.1, alto = 0.06, color, id, accion, rotulo }) => {
-    const k = kit(g); k.cil(r * 1.22, 0.03, mat().hierro, 0, 0.015, 0);
+    const k = kit(g); k.cil(r * 1.25, 0.03, matJ().laton, 0, 0.015, 0, g, 24);
     const b = k.cil(r, alto, M(color, { roughness: 0.35, emissive: color, emissiveIntensity: 0.25 }), 0, 0.03 + alto / 2, 0, g, 24);
     k.pon(new THREE.SphereGeometry(r, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2), b.material, 0, alto / 2, 0, b).scale.y = 0.45;
     return registra(b, id, accion, rotulo);
@@ -193,7 +243,7 @@ function taller(inter, sala) {
   // tecla cuadrada de baquelita con su símbolo o palabra; activa(sí) la enciende en ámbar
   const tecla = (g, texto, { w = 0.11, d = 0.11, id, accion, rotulo }) => {
     const k = kit(g), cuerpo = M(0x1b201d, { roughness: 0.45, metalness: 0.3 });
-    k.caja(w + 0.025, 0.02, d + 0.025, mat().hierro, 0, 0.01, 0);
+    k.caja(w + 0.03, 0.02, d + 0.03, matJ().laton, 0, 0.01, 0);
     const b = k.caja(w, 0.05, d, cuerpo, 0, 0.045, 0);
     const gl = k.pon(new THREE.PlaneGeometry(w * 0.92, d * 0.92), new THREE.MeshBasicMaterial({ map: glifo(texto, w, d), transparent: true, color: 0xe8dfc4 }), 0, 0.0262, 0, b); gl.rotation.x = -Math.PI / 2;
     b.userData.activa = (si) => { cuerpo.color.set(si ? 0xe6a23c : 0x1b201d); cuerpo.emissive.set(si ? 0xe6a23c : 0x000000); cuerpo.emissiveIntensity = si ? 0.55 : 0; gl.material.color.set(si ? 0x1a1408 : 0xe8dfc4); };
@@ -204,29 +254,52 @@ function taller(inter, sala) {
   return { sop, boton, tecla, etiqueta, registra };
 }
 
-// El mueble de un puesto: cuerpo, tablero inclinado, frente de aparatos y rótulo. Ancho 2,6 m, contra la pared de babor.
+// El mueble de un puesto, de juguete de hojalata: perfil con zócalo, frente, mesa inclinada, cara de instrumentos en
+// crema y visera arriba con su tira de luz; todo en esmalte del color del puesto con filetes de latón y una llave de
+// dar cuerda en el costado. Ancho 2,6 m, contra la pared de babor. Las piezas que se pulsan y los bloques del clic
+// («ponerte al puesto») están donde estaban: solo cambia lo que se ve.
 const ZF = 0.145, INCL = 0.5; // z del frente de aparatos e inclinación del tablero
-function consola(sala, inter, i, { x, ANCHO, titulo, semilla, base, zocalo = 0x3b5244 }) {
-  const con = new THREE.Group(); con.position.set(x, 0, -ANCHO / 2); sala.add(con); // z local: 0 en la pared, + hacia la sala
-  const k = kit(con), chapaC = matChapa({ semilla, juntas: false, oxido: 1.4, tam: 256, base }, null), osc = M(zocalo, { roughness: 0.7, metalness: 0.3 });
-  const cuerpo = k.caja(2.6, 0.86, 0.56, chapaC, 0, 0.43, 0.3);
-  k.caja(2.68, 0.08, 0.62, osc, 0, 0.04, 0.31);
-  k.caja(2.64, 0.07, 0.52, osc, 0, 0.94, 0.33).rotation.x = INCL;
-  const frenteM = k.caja(2.6, 1.14, 0.14, chapaC, 0, 1.55, 0.07);
-  k.caja(2.68, 0.07, 0.2, osc, 0, 2.15, 0.1);
-  for (const sx of [-1, 1]) k.caja(0.06, 1.2, 0.2, osc, sx * 1.32, 1.55, 0.1);
-  for (const sx of [-1.24, 1.24]) for (const y of [1.04, 1.55, 2.06]) k.pon(new THREE.SphereGeometry(0.028, 8, 6), mat().hierro, sx, y, 0.15);
-  for (let n = 0; n < 5; n++) k.caja(0.5, 0.025, 0.02, mat().oscura, -0.85, 0.3 + n * 0.07, 0.585);
-  k.caja(0.6, 0.5, 0.02, osc, 0.7, 0.42, 0.585); k.pon(new THREE.SphereGeometry(0.035, 8, 6), mat().hierro, 0.48, 0.42, 0.6);
-  { const p = placa(titulo, 1.5, 0.2); p.position.set(0, 2.29, 0.135); con.add(p); }
-  // el mueble entero sirve para «ponerse al puesto» con un clic
+function consola(sala, inter, i, { x, titulo, nombre }) {
+  const con = new THREE.Group(); con.position.set(x, 0, -1.5); sala.add(con); // z local: 0 en la pared, + hacia la sala
+  const k = kit(con), J = matJ(), esm = esmalte(ESMALTE[i]);
+  // perfil de lado (z, y), extruido a lo ancho con los cantos redondeados
+  const pf = new THREE.Shape(), P = [[0, 0], [0.52, 0], [0.52, 0.09], [0.6, 0.11], [0.6, 0.79], [0.585, 0.815], [0.105, 1.06], [0.105, 2.1], [0.31, 2.19], [0.32, 2.29], [0.2, 2.33], [0, 2.33]];
+  P.forEach(([a, b], n) => (n ? pf.lineTo(a, b) : pf.moveTo(a, b)));
+  const geo = new THREE.ExtrudeGeometry(pf, { depth: 2.55, bevelEnabled: true, bevelSize: 0.025, bevelThickness: 0.025, bevelSegments: 2, curveSegments: 4 });
+  geo.rotateY(-Math.PI / 2); geo.translate(1.275, 0, 0); k.pon(geo, esm, 0, 0, 0);
+  // cara de instrumentos y mesa en crema; zócalo oscuro
+  k.caja(2.46, 1.06, 0.012, J.crema, 0, 1.57, 0.139);
+  k.caja(2.6, 0.07, 0.52, J.crema, 0, 0.94, 0.33).rotation.x = INCL;
+  k.caja(2.62, 0.09, 0.04, J.goma, 0, 0.045, 0.53);
+  // latón fundido en una pieza: filetes de la mesa y de la visera, remaches de la cara, rejilla y pomo de la portezuela
+  const L = [[new THREE.CylinderGeometry(0.018, 0.018, 2.62, 10), 0, 0.822, 0.605, 0, 0, Math.PI / 2], [new THREE.CylinderGeometry(0.016, 0.016, 2.62, 10), 0, 2.24, 0.345, 0, 0, Math.PI / 2],
+    [new THREE.CylinderGeometry(0.014, 0.014, 2.5, 8), 0, 2.1, 0.15, 0, 0, Math.PI / 2], [new THREE.SphereGeometry(0.03, 10, 8), 0.7, 0.42, 0.625]];
+  for (const sx of [-1.19, 1.19]) for (const y of [1.08, 1.57, 2.06]) L.push([new THREE.SphereGeometry(0.022, 8, 6), sx, y, 0.15]);
+  for (let n = 0; n < 5; n++) L.push([new THREE.BoxGeometry(0.5, 0.022, 0.02), -0.8, 0.3 + n * 0.07, 0.61]);
+  k.pon(fundir(L), J.laton, 0, 0, 0);
+  k.caja(0.56, 0.46, 0.015, J.crema, 0.7, 0.42, 0.605);
+  // la tira de luz bajo la visera: la cara del puesto tiene luz propia
+  const tiraLuz = k.caja(2.3, 0.018, 0.03, luz(0xffe3a8), 0, 2.165, 0.25);
+  // placa del nombre, pequeña, en la visera
+  { const p = placaLaton(nombre, 0.42, 0.07); p.position.set(0, 2.24, 0.372); con.add(p); }
+  // llave de dar cuerda en el costado (gira despacio)
+  const llave = new THREE.Group(); llave.position.set(1.32, 0.55, 0.3); con.add(llave);
+  k.cil(0.025, 0.14, J.laton, 0.07, 0, 0, llave, 10).rotation.z = Math.PI / 2;
+  const asa = new THREE.Group(); asa.position.x = 0.15; llave.add(asa);
+  for (const s of [-1, 1]) k.pon(new THREE.TorusGeometry(0.06, 0.017, 8, 18), J.laton, 0, s * 0.07, 0, asa).rotation.y = Math.PI / 2;
+  // el clic de «ponerte al puesto»: los mismos bloques que antes, sin dibujarse
+  const cuerpo = k.caja(2.6, 0.86, 0.56, J.invisible, 0, 0.43, 0.3), frenteM = k.caja(2.6, 1.14, 0.14, J.invisible, 0, 1.55, 0.07);
   for (const m of [cuerpo, frenteM]) { m.userData = { id: 'puesto' + i, puesto: true, rotulo: `Clic: ponerte al ${titulo}`, sala: i }; inter.push(m); }
   const tab = new THREE.Group(); tab.position.set(0, 0.975, 0.33); tab.rotation.x = INCL; con.add(tab);
-  return { con, tab, k, kt: kit(tab), t: taller(inter, i) };
+  // apagado, la tira de luz de la visera se queda en un rescoldo
+  llave.userData.oscuro = (o) => tiraLuz.material.color.set(o ? 0x2a2214 : 0xffe3a8);
+  return { con, tab, k, kt: kit(tab), t: taller(inter, i), llave, esm };
 }
-// marco oscuro detrás de una tira o un monitor
-const marco = (k, w, h, x, y, padre) => k.caja(w + 0.05, h + 0.05, 0.03, mat().oscura, x, y, ZF + 0.005, padre);
+// pantalla con su marco oscuro y una visera de latón encima
+const marco = (k, w, h, x, y, padre) => { k.caja(w + 0.05, h + 0.05, 0.03, mat().oscura, x, y, ZF + 0.005, padre); return k.caja(w + 0.07, 0.014, 0.07, matJ().laton, x, y + h / 2 + 0.032, ZF + 0.045, padre); };
 const enFrente = (con, m, x, y, dz = 0.022) => { m.position.set(x, y, ZF + dz); con.add(m); return m; };
+// placa de latón de un aparato, en el frente
+const placaEn = (con, texto, w, x, y) => enFrente(con, placaLaton(texto, w, 0.075), x, y, 0.008);
 
 // lámpara de techo con jaula; devuelve la bombilla para apagarla
 function lampara(sala, x, ALTO) {
@@ -285,12 +358,13 @@ export function salaSonar(escena, inter, { x0 = 0, ALTO = 2.4, ANCHO = 3, mats }
   { const p = placa('PROA', 0.5, 0.16, { color: '#e8dfc4' }); p.position.set(xP + 0.02, 2.2, -0.2); p.rotation.y = Math.PI / 2; sala.add(p); }
 
   // ---------- la consola: aquí se juega ----------
-  const { con, tab, k: kc, kt, t } = consola(sala, inter, 0, { x: xC, ANCHO, titulo: 'PUESTO DE SONAR', semilla: 51 });
+  const { con, tab, k: kc, kt, t, llave: llaveC } = consola(sala, inter, 0, { x: xC, titulo: 'PUESTO DE SONAR', nombre: 'SONAR' });
   // pantalla redonda de fósforo: el sonar de verdad
   const [lSonar] = lienzo(300, 300), [lCam] = lienzo(260, 190);
   const tSonar = textura(lSonar), tCam = textura(lCam);
   const X1 = -0.74, Y1 = 1.68;
-  kc.pon(new THREE.TorusGeometry(0.39, 0.05, 10, 32), oscura, X1, Y1, ZF + 0.02);
+  kc.pon(new THREE.TorusGeometry(0.39, 0.05, 10, 32), oscura, X1, Y1, ZF + 0.02); kc.pon(new THREE.TorusGeometry(0.43, 0.018, 8, 36), matJ().laton, X1, Y1, ZF + 0.05);
+  { const v = new THREE.CylinderGeometry(0.44, 0.44, 0.16, 28, 1, true, Math.PI / 2, Math.PI); v.rotateX(Math.PI / 2); kc.pon(v, matJ().oscuro, X1, Y1, ZF + 0.09); }   // visera
   const mSonar = new THREE.MeshBasicMaterial({ map: tSonar });
   kc.pon(new THREE.CircleGeometry(0.385, 36), mSonar, X1, Y1, ZF + 0.012);
   for (let n = 0; n < 4; n++) { const a = Math.PI / 4 + n * Math.PI / 2; kc.pon(new THREE.SphereGeometry(0.028, 8, 6), hierro, X1 + Math.cos(a) * 0.47, Y1 + Math.sin(a) * 0.47, ZF + 0.03); }
@@ -298,14 +372,15 @@ export function salaSonar(escena, inter, { x0 = 0, ALTO = 2.4, ANCHO = 3, mats }
   marco(kc, 0.84, 0.1, X1, 1.19); const tSonarTxt = enFrente(con, tira(0.84, 0.1, { px: 512 }), X1, 1.19);
   // monitor de la cámara del brazo
   const X2 = 0.22;
-  enFrente(con, placa('CÁMARA DEL BRAZO', 0.62, 0.09, { color: '#e8dfc4' }), X2, 2.03, 0.006);
+  placaEn(con, 'CÁMARA DEL BRAZO', 0.5, X2, 2.04);
   kc.caja(0.72, 0.56, 0.06, oscura, X2, 1.7, ZF + 0.01);
+  kc.pon(fundir([[new THREE.BoxGeometry(0.76, 0.02, 0.14), 0, 0.29, 0.07], [new THREE.BoxGeometry(0.02, 0.58, 0.1), -0.37, 0, 0.05], [new THREE.BoxGeometry(0.02, 0.58, 0.1), 0.37, 0, 0.05]]), matJ().oscuro, X2, 1.7, ZF + 0.03);   // visera
   const mCam = new THREE.MeshBasicMaterial({ map: tCam }); enFrente(con, new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.453), mCam), X2, 1.7, 0.045);
   marco(kc, 0.72, 0.15, X2, 1.3); const tBrazoTxt = enFrente(con, tira(0.72, 0.15, { px: 512 }), X2, 1.3);
   // a la derecha: aguja de ruido, pilotos y la leyenda del sonar en una nota
   const rRuido = reloj('RUIDO', 0.16, { rojo: [UMBRAL / 100, 1] }); rRuido.position.set(0.86, 1.93, ZF); con.add(rRuido);
   const pilotos = [[1.13, 2.02, 0x3fcf73], [1.13, 1.93, 0xe6a23c], [1.13, 1.84, 0xe0483c]].map(([x, y, c]) => {
-    kc.cil(0.036, 0.03, oscura, x, y, ZF, con, 12).rotation.x = Math.PI / 2;
+    kc.cil(0.036, 0.03, matJ().laton, x, y, ZF, con, 12).rotation.x = Math.PI / 2;
     const p = kc.pon(new THREE.SphereGeometry(0.026, 10, 8), luz(c), x, y, ZF + 0.02); p.userData.c = new THREE.Color(c); return p;
   });
   enFrente(con, leyendaSonar(0.6, 0.58), 0.93, 1.43, 0.012).rotation.z = -0.03;
@@ -341,7 +416,7 @@ export function salaSonar(escena, inter, { x0 = 0, ALTO = 2.4, ANCHO = 3, mats }
         if (en.sonar < 1) tSonarTxt.userData.pon('SIN ENERGÍA: pídela a MÁQUINAS', mal); else tSonarTxt.userData.pon(e.t - e.pulso.t < 2.5 ? 'recargando el pulso…' : `PULSO LISTO · alcance ${en.sonar >= 2 ? 160 : 90} m`);
         if (en.brazo < 1) tBrazoTxt.userData.pon('BRAZO SIN ENERGÍA: pídela a MÁQUINAS', mal); else if (en.luces < 1) tBrazoTxt.userData.pon('SIN LUCES no se ve: pídelas a MÁQUINAS', mal); else tBrazoTxt.userData.pon('BRAZO LISTO: pinza sobre la caja y cierra');
       }
-      rRuido.userData.pon(e.ruido / 100, t);
+      rRuido.userData.pon(e.ruido / 100, t); llaveC.rotation.x = t * 0.6; llaveC.userData.oscuro(oscuro);
       pilotos[0].material.color.copy(en.sonar >= 1 ? pilotos[0].userData.c : negro);
       pilotos[1].material.color.copy(tmp.copy(pilotos[1].userData.c).multiplyScalar(e.apagado ? 0.08 : 0.6 + 0.4 * Math.sin(t * 3)));
       pilotos[2].material.color.copy(e.ruido > UMBRAL && Math.sin(t * 10) > 0 ? pilotos[2].userData.c : negro);
@@ -354,6 +429,18 @@ export function salaSonar(escena, inter, { x0 = 0, ALTO = 2.4, ANCHO = 3, mats }
 // La leyenda del sonar, en una nota: qué es cada cosa de la pantalla
 function leyendaSonar(w, h) {
   const [c, g] = lienzo(512, Math.round(512 * h / w)), H = c.height;
+  if (CARTELES_NUEVOS) {   // con los carteles nuevos no queda papel: la leyenda es una chapa oscura grabada, como las placas
+    g.fillStyle = '#141b1a'; g.fillRect(0, 0, 512, H); g.strokeStyle = '#2c3633'; g.lineWidth = 6; g.strokeRect(9, 9, 494, H - 18);
+    for (let n = 0; n < 60; n++) { g.fillStyle = `rgba(${n % 2 ? '90,60,35' : '0,0,0'},${0.08 + (n * 37 % 10) / 60})`; g.fillRect((n * 197) % 512, (n * 113) % H, 3 + (n * 7) % 16, 2 + (n * 5) % 5); }
+    for (const [x, y] of [[26, 26], [486, 26], [26, H - 26], [486, H - 26]]) { g.fillStyle = '#3a3f38'; g.beginPath(); g.arc(x, y, 8, 0, 7); g.fill(); g.strokeStyle = '#0c0f0e'; g.lineWidth = 2; g.beginPath(); g.moveTo(x - 5, y - 3); g.lineTo(x + 5, y + 3); g.stroke(); }
+    g.fillStyle = '#aaa48a'; g.font = `700 44px ${CHAPA}`; g.textBaseline = 'middle'; g.fillText('EN LA PANTALLA', 46, 84);
+    [['▲', '#d6ffd9', 'el submarino (mira →)'], ['≈', '#7dff9a', 'verde: el fondo del mar'], ['—', '#7dff9a', 'raya recta: la superficie'], ['■', '#ffd24a', 'las cajas del carguero'], ['●', '#ff5a4a', 'ALGO VIVO']].forEach(([sim, col, txt], n) => {
+      const y = 162 + n * ((H - 200) / 5 + 6);
+      g.fillStyle = '#060a09'; g.fillRect(36, y - 30, 62, 60); g.fillStyle = col; g.font = `700 48px ${MONO}`; g.textAlign = 'center'; g.fillText(sim, 67, y + 3);
+      g.fillStyle = '#aaa48a'; g.textAlign = 'left'; g.font = `700 34px ${CHAPA}`; g.fillText(txt, 118, y + 2, 372);
+    });
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: textura(c), color: 0xc4c4c4 })); esCartel(m, 'placa'); return m;
+  }
   g.fillStyle = PALETA.hueso; g.fillRect(0, 0, 512, H);
   g.fillStyle = '#1d2530'; g.font = `700 50px ${MANO}`; g.textBaseline = 'middle'; g.fillText('En la pantalla:', 40, 84);
   const filas = [['▲', '#d6ffd9', 'el submarino (mira →)'], ['≈', '#7dff9a', 'verde: el fondo del mar'], ['—', '#7dff9a', 'raya recta: la superficie'], ['■', '#ffd24a', 'las cajas del carguero'], ['●', '#ff5a4a', 'ALGO VIVO']];
@@ -381,21 +468,21 @@ export function salaTimon(escena, inter, { x0 = 6, ALTO = 2.4, ANCHO = 3, mats, 
   const k = kit(sala), zB = -ANCHO / 2, zE = ANCHO / 2, xC = x0 + 3;
   const { hierro, oscura, cromo, cobre } = mat();
   estructura(sala, { x0, ALTO, ANCHO, mats, xConsola: xC });
-  const { con, tab, k: kc, kt, t } = consola(sala, inter, 1, { x: xC, ANCHO, titulo: 'PUESTO DE TIMÓN', semilla: 61, base: '#4a6672', zocalo: 0x34495a });
+  const { con, tab, k: kc, kt, t, llave } = consola(sala, inter, 1, { x: xC, titulo: 'PUESTO DE TIMÓN', nombre: 'TIMÓN' });
   // profundidad: aguja grande y número
   const rProf = reloj('PROFUNDIDAD', 0.27, { marcas: ['0', '300 m'] }); rProf.position.set(-0.88, 1.76, ZF); con.add(rProf);
   marco(kc, 0.5, 0.14, -0.88, 1.27); const tProf = enFrente(con, tira(0.5, 0.14, { px: 256 }), -0.88, 1.27);
   // avance, velocidad y avisos
-  enFrente(con, placa('AVANCE DESDE EL PUERTO', 0.66, 0.08, { color: '#e8dfc4' }), -0.12, 2.04, 0.006);
+  placaEn(con, 'AVANCE DESDE EL PUERTO', 0.56, -0.12, 2.05);
   marco(kc, 0.66, 0.15, -0.12, 1.91); const tPos = enFrente(con, tira(0.66, 0.15), -0.12, 1.91);
-  enFrente(con, placa('VELOCIDAD', 0.66, 0.08, { color: '#e8dfc4' }), -0.12, 1.77, 0.006);
+  placaEn(con, 'VELOCIDAD', 0.3, -0.12, 1.775);
   marco(kc, 0.66, 0.15, -0.12, 1.64); const tVel = enFrente(con, tira(0.66, 0.15, { px: 512 }), -0.12, 1.64);
   marco(kc, 0.66, 0.2, -0.12, 1.33); const tTxt = enFrente(con, tira(0.66, 0.2, { px: 512 }), -0.12, 1.33);
   // profundidad: tres teclas y la palanca de pomo ámbar que marca cuál está puesta
-  enFrente(con, placa('PROFUNDIDAD', 0.6, 0.08, { color: '#e8dfc4' }), 0.8, 2.04, 0.006);
+  placaEn(con, 'PROFUNDIDAD', 0.4, 0.8, 2.05);
   const YL = { '-1': 1.9, 0: 1.73, 1: 1.56 };
   const tLastre = [[-1, '▲ SUBIR'], [0, 'MANTENER'], [1, '▼ BAJAR']].map(([v, s]) => t.tecla(t.sop(con, 0.68, YL[v], ZF, true), s, { w: 0.4, d: 0.13, id: `lastre:${v}`, accion: { t: 'lastre', v }, rotulo: `PROFUNDIDAD: ${s}` }));
-  kc.caja(0.06, 0.5, 0.03, oscura, 1.05, 1.73, ZF + 0.005);
+  kc.caja(0.07, 0.52, 0.03, matJ().laton, 1.05, 1.73, ZF + 0.005); kc.caja(0.025, 0.46, 0.035, oscura, 1.05, 1.73, ZF + 0.012);
   const palL = new THREE.Group(); palL.position.set(1.05, 1.73, ZF); con.add(palL);
   kc.cil(0.018, 0.16, cromo, 0, 0, 0.08, palL, 10).rotation.x = Math.PI / 2;
   kc.pon(new THREE.SphereGeometry(0.06, 16, 12), M(0xe6a23c, { roughness: 0.3, emissive: 0xe6a23c, emissiveIntensity: 0.3 }), 0, 0, 0.18, palL);
@@ -410,11 +497,16 @@ export function salaTimon(escena, inter, { x0 = 6, ALTO = 2.4, ANCHO = 3, mats, 
   t.etiqueta(tab, ['más potencia', '= más ruido'], 0.26, 0.15, 1.08, 0.012, 0.05, { frontal: false, giro: -0.05, letra: MANO });
   // en las paredes: lo que hay que saber, y la rueda, que está de adorno y lo dice
   notaPared(sala, ['Conduces A CIEGAS.', 'El del SONAR ve;', 'tú no. Pregúntale.', 'Objetivo: bajar a las', 'cajas y volver ARRIBA.'], 0.6, 0.56, xC - 2.0, 1.62, zB + 0.07, 0, { giro: -0.03 });
-  const rueda = new THREE.Group(); rueda.position.set(xC + 2.0, 1.45, zB + 0.16); sala.add(rueda);
-  const madera = M(0x7a5132, { roughness: 0.6 });
-  k.pon(new THREE.TorusGeometry(0.34, 0.04, 8, 28), madera, 0, 0, 0, rueda); k.cil(0.07, 0.1, cobre, 0, 0, 0, rueda).rotation.x = Math.PI / 2;
-  for (let n = 0; n < 4; n++) { const r = k.caja(0.9, 0.04, 0.04, madera, 0, 0, 0, rueda); r.rotation.z = n * Math.PI / 4; }
-  k.cil(0.04, 0.16, hierro, xC + 2.0, 1.45, zB + 0.08).rotation.x = Math.PI / 2;
+  const rueda = new THREE.Group(); rueda.position.set(xC + 2.0, 1.45, zB + 0.2); sala.add(rueda);
+  const madera = M(0xa0602e, { roughness: 0.45, emissive: 0xa0602e, emissiveIntensity: 0.06 });
+  { const R = []; R.push([new THREE.TorusGeometry(0.3, 0.032, 10, 36)]);
+    for (let n = 0; n < 8; n++) { const a = n * Math.PI / 4, c = Math.cos(a), s2 = Math.sin(a);
+      R.push([new THREE.CylinderGeometry(0.016, 0.02, 0.3, 8), c * 0.17, s2 * 0.17, 0, 0, 0, a - Math.PI / 2]);
+      R.push([new THREE.CylinderGeometry(0.022, 0.03, 0.12, 10), c * 0.38, s2 * 0.38, 0, 0, 0, a - Math.PI / 2]); R.push([new THREE.SphereGeometry(0.028, 10, 8), c * 0.445, s2 * 0.445, 0]); }
+    k.pon(fundir(R), madera, 0, 0, 0, rueda); }
+  k.cil(0.075, 0.08, matJ().laton, 0, 0, 0, rueda, 18).rotation.x = Math.PI / 2; k.pon(new THREE.TorusGeometry(0.06, 0.012, 6, 16), matJ().laton, 0, 0, 0.045, rueda);
+  k.cil(0.035, 0.2, matJ().laton, xC + 2.0, 1.45, zB + 0.1).rotation.x = Math.PI / 2;
+  k.cil(0.12, 0.03, esmalte(ESMALTE[1]), xC + 2.0, 1.45, zB + 0.015, sala, 20).rotation.x = Math.PI / 2;
   notaPared(sala, ['La rueda no hace nada.', 'Se dejó por bonita.'], 0.5, 0.24, xC + 2.0, 0.8, zB + 0.07, 0, { giro: 0.05 });
   // periscopio que no sube, junto a estribor
   const xPe = x0 + 4.7, zPe = 1.2;
@@ -439,7 +531,7 @@ export function salaTimon(escena, inter, { x0 = 6, ALTO = 2.4, ANCHO = 3, mats, 
       palM.position.x += (XM[e.mando.motor + 2] - palM.position.x) * 0.25;
       const atascada = e.t < (e.mando.palancaHasta || 0);
       palL.position.y += (YL[e.mando.lastre] - palL.position.y) * 0.25; palL.rotation.z = atascada ? Math.sin(tt * 40) * 0.12 : 0;
-      rRuido.userData.pon(e.ruido / 100, tt); rueda.rotation.z = e.sub.x * 0.05;
+      rRuido.userData.pon(e.ruido / 100, tt); rueda.rotation.z = e.sub.x * 0.05; llave.rotation.x = tt * 0.6; llave.userData.oscuro(oscuro);
       bombilla.material.color.set(oscuro ? 0x1a1711 : 0xffe2b0); emer(roja);
     },
   };
@@ -454,10 +546,10 @@ export function salaMaquinas(escena, inter, { x0 = 12, ALTO = 2.4, ANCHO = 3, ma
   const k = kit(sala), zB = -ANCHO / 2, zE = ANCHO / 2, xC = x0 + 4.6;
   const { hierro, oscura, cromo, cobre, cobreViejo, cinta } = mat();
   estructura(sala, { x0, ALTO, ANCHO, mats, xConsola: xC });
-  const { con, tab, k: kc, kt, t } = consola(sala, inter, 2, { x: xC, ANCHO, titulo: 'PUESTO DE MÁQUINAS', semilla: 71, base: '#6b5a45', zocalo: 0x4a3a2c });
+  const { con, tab, k: kc, kt, t, llave } = consola(sala, inter, 2, { x: xC, titulo: 'PUESTO DE MÁQUINAS', nombre: 'MÁQUINAS' });
   const ETQ = (e, q) => (e.chapuza === 'etiquetas' ? { motor: 'LUCES', luces: 'MOTOR' }[q] : null) || q.toUpperCase();
   // reparto de energía: por cada sistema, su etiqueta, − , sus luces y +
-  enFrente(con, placa('CADA LUZ ES 1 · SOLO HAY 3', 0.98, 0.09, { color: '#e8dfc4' }), -0.68, 2.05, 0.006);
+  placaEn(con, 'CADA LUZ ES 1 · SOLO HAY 3', 0.8, -0.68, 2.06);
   marco(kc, 0.98, 0.13, -0.68, 1.92); const tFichas = enFrente(con, tira(0.98, 0.13, { px: 512, color: '#ffc45e' }), -0.68, 1.92);
   const SIS = ['motor', 'sonar', 'luces', 'brazo'], filas = {};
   const matEtq = Object.fromEntries(['MOTOR', 'SONAR', 'LUCES', 'BRAZO'].map((n) => [n, nota([n], 0.3, 0.11, { giro: 0, letra: CHAPA }).material]));
@@ -465,7 +557,7 @@ export function salaMaquinas(escena, inter, { x0 = 12, ALTO = 2.4, ANCHO = 3, ma
     const y = 1.75 - n * 0.155, max = q === 'motor' || q === 'sonar' ? 2 : 1;
     const et = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.11), matEtq[q.toUpperCase()]); et.rotation.z = (n % 2 ? 1 : -1) * 0.03; enFrente(con, et, -1.04, y, 0.008);
     t.tecla(t.sop(con, -0.78, y, ZF, true), '−', { w: 0.12, d: 0.12, id: `en:${q}:-1`, accion: { t: 'energia', k: q, d: -1 }, rotulo: (e) => `Quitar energía a ${ETQ(e, q)}` });
-    const luces = []; for (let j = 0; j < max; j++) { kc.cil(0.05, 0.03, oscura, -0.61 + j * 0.12, y, ZF, con, 14).rotation.x = Math.PI / 2; luces.push(kc.pon(new THREE.SphereGeometry(0.04, 12, 10), luz(0x0c0a06), -0.61 + j * 0.12, y, ZF + 0.025)); }
+    const luces = []; for (let j = 0; j < max; j++) { kc.cil(0.05, 0.03, matJ().laton, -0.61 + j * 0.12, y, ZF, con, 14).rotation.x = Math.PI / 2; luces.push(kc.pon(new THREE.SphereGeometry(0.04, 12, 10), luz(0x0c0a06), -0.61 + j * 0.12, y, ZF + 0.025)); }
     t.tecla(t.sop(con, -0.32, y, ZF, true), '+', { w: 0.12, d: 0.12, id: `en:${q}:1`, accion: { t: 'energia', k: q, d: 1 }, rotulo: (e) => `Dar energía a ${ETQ(e, q)}` });
     filas[q] = { et, luces };
   });
@@ -476,7 +568,7 @@ export function salaMaquinas(escena, inter, { x0 = 12, ALTO = 2.4, ANCHO = 3, ma
   const rRuido = reloj('RUIDO', 0.14, { rojo: [UMBRAL / 100, 1] }); rRuido.position.set(0.54, 1.4, ZF); con.add(rRuido);
   // a la derecha: estado de la bomba y la caja de fusibles, con su nota
   marco(kc, 0.44, 0.13, 1.0, 1.98); const tBomba = enFrente(con, tira(0.44, 0.13, { px: 256 }), 1.0, 1.98);
-  kc.caja(0.4, 0.4, 0.05, oscura, 1.0, 1.62, ZF + 0.01);
+  kc.caja(0.4, 0.4, 0.05, oscura, 1.0, 1.62, ZF + 0.01); kc.caja(0.44, 0.44, 0.03, matJ().laton, 1.0, 1.62, ZF);
   for (let n = 0; n < 4; n++) kc.cil(0.03, 0.12, n === 2 ? cinta : M(0xd8d2bd, { roughness: 0.4 }), 0.865 + n * 0.09, 1.62, ZF + 0.05, con, 10);
   t.etiqueta(con, ['Fusible bueno:', 'este. Creo.'], 0.4, 0.2, 1.0, 1.28, ZF + 0.012, { giro: -0.05 });
   // en el tablero: la bomba de achique y el botón rojo grande de apagar todo, sobre franjas de peligro
@@ -514,7 +606,7 @@ export function salaMaquinas(escena, inter, { x0 = 12, ALTO = 2.4, ANCHO = 3, ma
       tFichas.userData.pon(`ENERGÍA EN USO ${fichasUsadas(e)}/${FICHAS}`, fichasUsadas(e) >= FICHAS ? '#ff8a70' : '#ffc45e');
       for (const q of SIS) { const f = filas[q]; f.et.material = matEtq[ETQ(e, q)]; f.luces.forEach((l, j) => { const on = j < e.energia[q] && !e.apagado; l.material.color.copy(on ? ambar : apag); l.scale.setScalar(on ? 1.15 : 0.8); }); }
       [[e.bateria, e.bateria < 30], [e.casco, e.casco < 45], [e.agua, e.agua > 70]].forEach(([v, malo], n) => { agujas[n][0].userData.pon(v / 100, tt); agujas[n][1].userData.pon(pc(v), malo ? mal : undefined); });
-      rRuido.userData.pon(e.ruido / 100, tt); rCald.userData.pon(e.apagado ? 0.05 : 0.45 + e.energia.motor * 0.18 + Math.sin(tt * 2) * 0.03, tt);
+      llave.rotation.x = tt * 0.6; llave.userData.oscuro(oscuro); rRuido.userData.pon(e.ruido / 100, tt); rCald.userData.pon(e.apagado ? 0.05 : 0.45 + e.energia.motor * 0.18 + Math.sin(tt * 2) * 0.03, tt);
       tBomba.userData.pon(e.bomba ? 'BOMBA: EN MARCHA' : 'BOMBA: apagada', e.bomba ? '#ffc45e' : undefined);
       bBomba.material.emissiveIntensity = e.bomba ? 0.9 : 0.15;
       // apagado, el botón grande pasa a verde y late: es lo único que hay que encontrar a oscuras
@@ -573,16 +665,16 @@ export function averiaVista(tipo, lado) {
     const cols = [0xff5a1a, 0xff8a1a, 0xffc23c, 0xff6a00, 0xffe27a];
     for (let n = 0; n < 7; n++) { const c = k.pon(new THREE.ConeGeometry(0.13 + (n % 3) * 0.04, 0.5 + (n % 4) * 0.14, 7), new THREE.MeshBasicMaterial({ color: cols[n % 5], transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }), (n - 3) * 0.11, 0.3, ((n * 7) % 5 - 2) * 0.05); c.userData.f = 6 + n * 1.7; partes.push(c); }
     k.cil(0.4, 0.02, M(0x0c0c0a, { roughness: 1 }), 0, 0.012, 0);
-    const l = new THREE.PointLight(0xff5500, 4, 6); l.position.y = 0.8; g.add(l);
-    g.userData.animar = (t, pr) => { const s = 1 - pr * 0.7; partes.forEach((c, n) => { const a = 0.75 + 0.35 * Math.sin(t * c.userData.f + n); c.scale.set(s, s * a, s); c.position.y = 0.26 * s * a + 0.05; c.rotation.z = Math.sin(t * 3 + n) * 0.15; }); l.intensity = (3 + Math.sin(t * 17) * 1.2) * s; };
+    const l = TENSION ? new THREE.PointLight(0xff5a10, 7, 9.5, 1.6) : new THREE.PointLight(0xff5500, 4, 6); l.position.y = 0.8; g.add(l);
+    g.userData.animar = (t, pr) => { const s = 1 - pr * 0.7; partes.forEach((c, n) => { const a = 0.75 + 0.35 * Math.sin(t * c.userData.f + n); c.scale.set(s, s * a, s); c.position.y = 0.26 * s * a + 0.05; c.rotation.z = Math.sin(t * 3 + n) * 0.15; }); l.intensity = TENSION ? (6 + Math.sin(t * 17) * 1.4 + Math.sin(t * 7.3) * 1.7 + (Math.sin(t * 41) > 0.55 ? 1.8 : 0)) * s : (3 + Math.sin(t * 17) * 1.2) * s; };
   } else {
     // grieta en la pared a media altura, chorro hacia dentro y charco
     const y0 = 1.55, dentro = -lado;
     for (const [a, w] of [[0.5, 0.34], [-0.7, 0.22], [2.2, 0.26]]) k.caja(w, 0.035, 0.02, luz(0x050607), Math.cos(a) * w * 0.3, y0 + Math.sin(a) * w * 0.3, lado * 0.17).rotation.z = a;
-    const agua = () => new THREE.MeshBasicMaterial({ color: 0xa8dcf2, transparent: true, opacity: 0.55, depthWrite: false });
+    const agua = () => new THREE.MeshBasicMaterial({ color: TENSION ? 0x5f8d86 : 0xa8dcf2, transparent: true, opacity: 0.55, depthWrite: false });
     for (let n = 0; n < 4; n++) { const c = k.pon(new THREE.CylinderGeometry(0.02 + n * 0.012, 0.035 + n * 0.02, 0.5, 8, 1, true), agua(), 0, 0, 0); partes.push(c); }
     const gotas = []; for (let n = 0; n < 10; n++) gotas.push(k.pon(new THREE.SphereGeometry(0.025, 6, 5), agua(), 0, 0, 0));
-    const charco = k.pon(new THREE.CircleGeometry(0.45, 18), new THREE.MeshBasicMaterial({ color: 0x4f8fb0, transparent: true, opacity: 0.4, depthWrite: false }), 0, 0.02, dentro * 0.75); charco.rotation.x = -Math.PI / 2;
+    const charco = k.pon(new THREE.CircleGeometry(0.45, 18), new THREE.MeshBasicMaterial({ color: TENSION ? 0x16302c : 0x4f8fb0, transparent: true, opacity: TENSION ? 0.6 : 0.4, depthWrite: false }), 0, 0.02, dentro * 0.75); charco.rotation.x = -Math.PI / 2;
     g.userData.animar = (t, pr) => {
       const s = 1 - pr * 0.75;
       // el chorro sale de la grieta y cae en parábola, en cuatro tramos

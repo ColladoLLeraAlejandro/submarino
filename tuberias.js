@@ -38,6 +38,7 @@ export function montarTuberias(escena, inter, { miAsiento = () => 0 } = {}) {
   const pon = (m, x, y, z, padre = escena) => { m.position.set(x, y, z); padre.add(m); return m; };
   const mat = Object.fromEntries(COLORES.map((c) => [c, gris(1, { color: COLOR[c] })]));
   const matValv = Object.fromEntries(COLORES.map((c) => [c, gris(1, { color: COLOR[c], emissive: 0x000000 })]));
+  for (const c of COLORES) mat[c].userData.miedo = matValv[c].userData.miedo = 'suave';   // el color de cada tubo es parte del juego: no se apaga (miedo.js)
   const invisible = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
   const tramo = (a, b, r, m) => {
     const va = new THREE.Vector3(...a), vb = new THREE.Vector3(...b), l = va.distanceTo(vb); if (l < 1e-3) return;

@@ -8,8 +8,13 @@ import { montarTrucos } from './trucos.js';
 import { montarTuberias } from './tuberias.js';
 import { montarEsclusa } from './esclusa.js';
 import { montarExterior } from './exterior.js';
-import { materialesCasco, salaSonar, salaTimon, salaMaquinas, placa, nota, estante, puertaEstanca, averiaVista, herramienta } from './arte.js';
+import { materialesCasco, salaSonar, salaTimon, salaMaquinas, placa, placaLaton, nota, estante, puertaEstanca, averiaVista, herramienta } from './arte.js';
 import { tripulante } from './tripulantes.js';
+import { luz, conMiedo, apagar, parpadeo, esCartel, pintarCarteles, relojMiedo, CARTELES_NUEVOS, callarCarteles } from './miedo.js';
+import { montarAmbiente } from './ambiente.js';
+import { TENSION, montarTension } from './tension.js';
+const LZ = luz('dentro');   // luces de la variante de miedo (null: como estaba)
+import { montarCasco, SALAS, techoEn } from './casco.js';
 import { COLORES, gestoDe, suavizar, TIEMPOS } from './gente.js';
 
 const ALTO = 2.4, ANCHO = 3, Z = ANCHO / 2, YB = SUELO_Y[1], YT = SUELO_Y[2];
@@ -24,7 +29,7 @@ function rotulo(texto, { fondo = '#222', color = '#fff', ancho = 512, alto = 128
   return t;
 }
 function cartel(texto, w, h, opts) {
-  return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: rotulo(texto, opts), transparent: !!opts?.transparente }));
+  return esCartel(new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: rotulo(texto, opts), transparent: !!opts?.transparente })), 'cartel');
 }
 const nivelDeY = (y) => (y < -0.15 ? 1 : y > ALTO + 0.05 ? 2 : 0);
 
@@ -33,8 +38,9 @@ export function crearEscena(contenedor) {
   r.setPixelRatio(Math.min(devicePixelRatio, 2));
   contenedor.appendChild(r.domElement);
   const escena = new THREE.Scene();
-  escena.background = new THREE.Color(0x0b110e);
-  const nieblaSeca = new THREE.Fog(0x0b110e, 5, 17), nieblaAgua = new THREE.Fog(0x0d3550, 0.3, 4.5);
+  escena.background = new THREE.Color(0x04080b); conMiedo(escena, 'dentro');
+  const nieblaSeca = LZ ? new THREE.Fog(LZ.niebla.color, LZ.niebla.cerca, LZ.niebla.lejos) : new THREE.Fog(0x04080b, 4, 16), nieblaAgua = new THREE.Fog(TENSION ? 0x07201c : 0x0d3550, 0.3, TENSION ? 3.8 : 4.5);
+  const colSeca = new THREE.Color(nieblaSeca.color), colHumo = new THREE.Color(0x1c1008), lejosSeca = nieblaSeca.far;
   escena.fog = nieblaSeca;
   const cam = new THREE.PerspectiveCamera(72, 1, 0.05, 60);
 
@@ -63,22 +69,15 @@ export function crearEscena(contenedor) {
   const mats = materialesCasco(LARGO);
   // arriba: suelo con las trampillas y el hueco de la litera; techo con el paso a la torreta
   losa(0, 0.1, 0, LARGO, -Z, Z, [hueco('escala-proa'), hueco('litera', 0.7, 0.6), hueco('escala-popa')], mats.suelo, true);
-  losa(ALTO + 0.1, 0.1, 0, LARGO, -Z, Z, [hueco('escala-torreta', 0.7, 0.7)], mats.techo, true);
-  caja(LARGO, ALTO, 0.1, mats.pared, LARGO / 2, ALTO / 2, -Z - 0.05);
-  caja(LARGO, ALTO, 0.1, mats.pared, LARGO / 2, ALTO / 2, Z + 0.05);
-  caja(0.1, ALTO - YB, ANCHO, mats.mamparo, -0.05, (ALTO + YB) / 2, 0);
-  caja(0.1, ALTO - YB, ANCHO, mats.mamparo, LARGO + 0.05, (ALTO + YB) / 2, 0);
+  // arriba ya no hay paredes ni techo plano: el tubo, el forro, los mamparos redondos y sus puertas los pone casco.js
+  // (al final, cuando ya está todo lo demás). Abajo, los costados y los mamparos de los extremos siguen como estaban.
+  caja(0.1, -YB, ANCHO, mats.mamparo, -0.05, YB / 2, 0);
+  caja(0.1, -YB, ANCHO, mats.mamparo, LARGO + 0.05, YB / 2, 0);
   const PUERTAS = [[6, 'SONAR', 'TIMÓN'], [12, 'TIMÓN', 'CAMAROTE'], [16, 'CAMAROTE', 'MÁQUINAS']];
   for (const [x, proa, popa] of PUERTAS) {
-    caja(0.15, ALTO, 0.9, mats.mamparo, x, ALTO / 2, -1.05);
-    caja(0.15, ALTO, 0.9, mats.mamparo, x, ALTO / 2, 1.05);
-    caja(0.15, 0.5, 1.2, mats.mamparo, x, ALTO - 0.25, 0);
-    for (const z of [-0.6, 0.6]) caja(0.24, ALTO - 0.5, 0.1, mats.cuaderna, x, (ALTO - 0.5) / 2, z);
-    caja(0.24, 0.1, 1.3, mats.cuaderna, x, ALTO - 0.5, 0); caja(0.24, 0.12, 1.3, mats.cuaderna, x, 0.06, 0);
-    // cada cara del mamparo dice a qué sala se pasa por esa puerta
-    pegar(placa(`→ ${popa}`, 1.2, 0.22), x - 0.09, ALTO - 0.3, 0, A_PROA - Math.PI);
-    pegar(placa(`→ ${proa}`, 1.2, 0.22), x + 0.09, ALTO - 0.3, 0, A_PROA);
-    const p = puertaEstanca(mats); p.position.set(x - 0.14, 0, 1.06); escena.add(p);
+    // cada cara del mamparo dice a qué sala se pasa por esa puerta (encima del marco)
+    pegar(placa(`→ ${popa}`, 1.2, 0.22), x - 0.14, 2.2, 0, A_PROA - Math.PI);
+    pegar(placa(`→ ${proa}`, 1.2, 0.22), x + 0.14, 2.2, 0, A_PROA);
   }
   // abajo: suelo, costados, falso techo bajo en la bodega, la sentina (un tubo) y mamparos con el agujero de gatear
   losa(YB, 0.1, 0, LARGO, -Z, Z, [], G.suelo);
@@ -151,6 +150,7 @@ export function crearEscena(contenedor) {
   // ================= zonas nuevas en gris =================
   const bulto = (texto, w, h, d, mat, x, y, z, notaTxt, ladoNota = 1) => {
     const m = caja(w, h, d, mat, x, y + h / 2, z);
+    if (CARTELES_NUEVOS) return m;   // estos bultos no sirven para jugar: sin rótulo ni nota
     const pl = placa(texto, Math.max(0.5, w), 0.13); pegar(pl, x, y + h + 0.1, z - ladoNota * (d / 2 - 0.02), ladoNota > 0 ? EST : BAB); pl.position.z = z - ladoNota * d / 2 - 0.005;
     if (notaTxt) { const n = nota(notaTxt, 0.42, 0.2); pegar(n, x, y + h * 0.55, z - ladoNota * d / 2 - 0.01, ladoNota > 0 ? EST : BAB); }
     return m;
@@ -178,25 +178,25 @@ export function crearEscena(contenedor) {
     { const h = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.6, 0.6), new THREE.MeshBasicMaterial({ visible: false })); h.position.set(10.75, YT + 1.55, -0.1); escena.add(h);
       h.userData = { id: 'periscopio', zona: 'TORRETA', cerca: 10.75, accion: { t: 'periscopio' }, rotulo: 'PERISCOPIO: clic o E para mirar fuera (W para dejarlo)' }; inter.push(h); }
     const bo = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.35, 14, 1, true), G.ambar); bo.position.set(9.85, YT + 1.8, -0.7); bo.rotation.z = Math.PI / 2; escena.add(bo);
-    pegar(placa('BOCINA (adorno)', 0.6, 0.12), 9.66, YT + 2.0, -0.55, A_PROA - Math.PI);
-    pegar(placa('ANTENA DE LA RADIO ↑', 0.7, 0.12), 11.95, YT + 1.9, -0.55, A_POPA);
+    if (!CARTELES_NUEVOS) pegar(placa('BOCINA (adorno)', 0.6, 0.12), 9.66, YT + 2.0, -0.55, A_PROA - Math.PI);
+    if (!CARTELES_NUEVOS) pegar(placa('ANTENA DE LA RADIO ↑', 0.7, 0.12), 11.95, YT + 1.9, -0.55, A_POPA);
   }
   // BODEGA (0–9): huecos de estiba (6) y banco de taller; los señuelos los pone trucos.js
   {
     for (let n = 0; n < 6; n++) { const x = 6.2 + (n % 3) * 0.85, z = -1.15 + Math.floor(n / 3) * 0.8; caja(0.75, 0.02, 0.7, gris(0.18), x, YB + 0.01, z); }
-    pegar(placa('ESTIBA: 6 HUECOS PARA CAJAS (tanda 5)', 1.5, 0.14), 7.05, YB + 1.1, -Z + 0.01, BAB);
+    if (!CARTELES_NUEVOS) pegar(placa('ESTIBA: 6 HUECOS PARA CAJAS (tanda 5)', 1.5, 0.14), 7.05, YB + 1.1, -Z + 0.01, BAB);
     bulto('BANCO DE TALLER', 1.2, 0.8, 0.55, G.madera, 1.2, YB, Z - 0.3, ['soldador: tanda 3'], 1);
     caja(0.6, 0.5, 0.5, G.madera, 0.8, YB + 0.25, -Z + 0.35); caja(0.5, 0.4, 0.5, G.madera, 1.5, YB + 0.2, -Z + 0.35);
   }
   // SENTINA (9–16): tubo de gatear; el cuadro de fusibles y las anillas los pone trucos.js
   {
-    pegar(placa('SENTINA →', 0.6, 0.12), 9 - 0.09, YS + 0.12, -0.8, A_PROA - Math.PI);
-    pegar(placa('← SENTINA', 0.6, 0.12), 16 + 0.09, YS + 0.12, 0.8, A_PROA);
+    if (!CARTELES_NUEVOS) pegar(placa('SENTINA →', 0.6, 0.12), 9 - 0.09, YS + 0.12, -0.8, A_PROA - Math.PI);
+    if (!CARTELES_NUEVOS) pegar(placa('← SENTINA', 0.6, 0.12), 16 + 0.09, YS + 0.12, 0.8, A_PROA);
     pegar(placa('SENTINA: a gatas, cabe uno', 0.8, 0.12), 9 - 0.09, YS + 0.3, 0, A_PROA - Math.PI);
     pegar(placa('SENTINA: a gatas, cabe uno', 0.8, 0.12), 16 + 0.09, YS + 0.3, 0, A_PROA);
     pegar(placa('← BODEGA · escala de proa', 0.62, 0.1), 9.6, YB + 0.62, -0.44, BAB);
     pegar(placa('ESCLUSA · escala de popa →', 0.62, 0.1), 15.4, YB + 0.62, -0.44, BAB);
-    for (const x of [10.2, 13.6]) { pegar(placa('SENTINA', 0.6, 0.15), x, YB + 0.62, 0.44, EST); pegar(placa('SENTINA', 0.6, 0.15), x + 1.2, YB + 0.62, -0.44, BAB); }
+    if (!CARTELES_NUEVOS) for (const x of [10.2, 13.6]) { pegar(placa('SENTINA', 0.6, 0.15), x, YB + 0.62, 0.44, EST); pegar(placa('SENTINA', 0.6, 0.15), x + 1.2, YB + 0.62, -0.44, BAB); }
     // en los mamparos de abajo, encima del agujero: el nombre de la zona en la que estás, bien grande
     pegar(placa('BODEGA', 1.0, 0.24, { color: '#e8dfc4' }), 9 - 0.09, -0.85, 0, A_PROA - Math.PI);
     pegar(placa('ESCLUSA', 1.0, 0.24, { color: '#e8dfc4' }), 16 + 0.09, -0.6, 0, A_PROA);
@@ -217,11 +217,11 @@ export function crearEscena(contenedor) {
     const cx = (zn.x0 + zn.x1) / 2 + (zn.id === 'SONAR' ? 0.6 : zn.id === 'TIMÓN' ? -0.8 : 0), y0 = SUELO_Y[zn.n];
     const s = cartel(zn.id, zn.id === 'SENTINA' ? 1.4 : 2.0, 0.5, { fondo: '#000', color: '#8a8f6a', letra: 90, transparente: true });
     s.material.blending = THREE.AdditiveBlending; s.material.opacity = 0.35;
-    s.rotation.x = -Math.PI / 2; s.rotation.z = zn.id === 'SENTINA' ? -Math.PI / 2 : 0; s.position.set(cx, y0 + 0.012, zn.id === 'SENTINA' ? 0 : 0.6); if (zn.id === 'SENTINA') s.scale.set(0.5, 0.5, 1); escena.add(s);
+    s.rotation.x = -Math.PI / 2; s.rotation.z = zn.id === 'SENTINA' ? -Math.PI / 2 : 0; s.position.set(cx, y0 + 0.012, zn.id === 'SENTINA' ? 0 : 0.6); if (zn.id === 'SENTINA') s.scale.set(0.5, 0.5, 1); if (zn.n === 0) { s.scale.set(0.55, 0.55, 1); s.material.opacity = 0.2; } if (!(CARTELES_NUEVOS && zn.n === 0)) escena.add(s);   // arriba, discreto (puestos de juguete)
     if (zn.id === 'SENTINA') continue;
     const techo = zn.id === 'BODEGA' ? -0.7 : y0 + ALTO_N[zn.n] - (zn.n === 1 ? 0.1 : 0);
     const zc = zn.id === 'TORRETA' ? -0.65 : -0.35, w = zn.id === 'TORRETA' ? 0.55 : 0.9;
-    for (const a of [A_PROA, A_POPA]) { const c = placa(zn.id, w, w * 0.22, { color: '#e8dfc4' }); pegar(c, cx + (a === A_PROA ? -0.01 : 0.01), techo - 0.2 - w * 0.11, zc, a - (a === A_PROA ? Math.PI : -Math.PI)); }
+    for (const a of [A_PROA, A_POPA]) { const c = zn.n === 0 ? placaLaton(zn.id, 0.48, 0.09) : placa(zn.id, w, w * 0.22, { color: '#e8dfc4' }); pegar(c, cx + (a === A_PROA ? -0.01 : 0.01), techo - 0.2 - w * 0.11, zc, a - (a === A_PROA ? Math.PI : -Math.PI)); }
     caja(0.02, 0.2, 0.02, G.viga, cx, techo - 0.1, zc);
   }
 
@@ -231,8 +231,11 @@ export function crearEscena(contenedor) {
   escena.add(cam);
   const enMano = { parche: herramienta('parche'), extintor: herramienta('extintor') };
   for (const h of Object.values(enMano)) { h.position.set(0.36, -0.4, -0.62); h.scale.setScalar(0.6); h.rotation.set(0.2, -0.5, 0); h.visible = false; cam.add(h); }
-  const ambiente = new THREE.AmbientLight(0xb9d6c4, 0.24); escena.add(ambiente);
-  const puestos = [salaSonar(escena, inter, { x0: 0, ALTO, ANCHO, mats }), salaTimon(escena, inter, { x0: 6, ALTO, ANCHO, mats, sinPeriscopio: true }), salaMaquinas(escena, inter, { x0: 16, ALTO, ANCHO, mats })];
+  // penumbra general: un cielo azul de mar arriba y casi nada abajo (dirección D)
+  const ambiente = LZ ? new THREE.HemisphereLight(LZ.ambiente.cielo, LZ.ambiente.suelo, LZ.ambiente.fuerza) : new THREE.HemisphereLight(0x4a6a80, 0x2a2620, 0.55); escena.add(ambiente);
+  // las salas de arte traían cuadernas cuadradas y techo plano: se les da un material propio para quitarlas luego
+  const viejas = { ...mats, cuaderna: mats.cuaderna.clone() };
+  const puestos = [salaSonar(escena, inter, { x0: 0, ALTO, ANCHO, mats: viejas }), salaTimon(escena, inter, { x0: 6, ALTO, ANCHO, mats: viejas, sinPeriscopio: true }), salaMaquinas(escena, inter, { x0: 16, ALTO, ANCHO, mats: viejas })];
   const sonar = puestos[0];
   let miAs = 0;
   const trucos = montarTrucos(escena, inter, { ANCHO, miAsiento: () => miAs, LARGO });
@@ -247,18 +250,62 @@ export function crearEscena(contenedor) {
   const rayo = new THREE.Raycaster(), halo = new THREE.MeshBasicMaterial({ color: 0xffd24a, side: THREE.BackSide });
   let apuntado = null, haloM = null;
   const quitaHalo = () => { if (haloM) { haloM.parent?.remove(haloM); haloM = null; } };
-  // luces: una por zona (los tres puestos ya traen su bombilla pintada) y una roja de emergencia por nivel
-  const lamparas = ZONAS.map((zn) => {
+  // ================= el casco en tubo (casco.js) =================
+  // 1. fuera la estructura cuadrada de las salas de arte (cuadernas, baos y sus remaches): el tubo trae la suya
+  escena.traverse((m) => { if ((m.isMesh && m.material === viejas.cuaderna && m.geometry.type === 'BoxGeometry') || (m.isInstancedMesh && m.material.color?.getHex() === 0x2a3a30)) m.visible = false; });
+  escena.updateMatrixWorld(true);
+  // 2. lo que colgaba del techo plano se cuelga de la bóveda; y dónde hay pared libre para el ojo de buey de cada sala
+  const cajas = []; const bb = new THREE.Box3();
+  escena.traverse((m) => { if (!m.isMesh || !seVe(m) || m.material?.visible === false || m.material?.opacity === 0) return; bb.setFromObject(m); if (!bb.isEmpty() && bb.max.y > -0.05) cajas.push(bb.clone()); });
+  const conColgar = [];
+  for (const c of cajas) {
+    if (c.max.y < 2.1 || c.max.y > 2.48 || c.min.y < 0.9 || c.max.y - c.min.y > 0.7) continue;
+    const zc = (c.min.z + c.max.z) / 2; if (Math.abs(zc) > 1.0) continue;
+    if (c.max.x - c.min.x > 1) for (let x = c.min.x + 0.3; x < c.max.x - 0.2; x += 1.25) conColgar.push([x, c.max.y, zc]); else conColgar.push([(c.min.x + c.max.x) / 2, c.max.y, zc]);
+  }
+  for (const s of SALAS) {
+    const libre = (x, lado, y) => !cajas.some((c) => !(c.max.x - c.min.x > 3 && c.max.y - c.min.y < 0.2) && c.max.x > x - 0.45 && c.min.x < x + 0.45 && c.max.y > y - (y > 1.7 ? 0.3 : 0.42) && c.min.y < y + 0.42 && (lado > 0 ? c.max.z > 1.15 : c.min.z < -1.15))
+      && !PASOS.some((p) => Math.abs(p.x - x) < 0.8 && Math.sign(p.z) === lado);
+    let mejor = null;
+    for (const y of [1.45, 1.78]) { if (mejor) break; for (const lado of [-1, 1]) for (let x = s.x0 + 0.75; x <= s.x1 - 0.75; x += 0.1) if (libre(x, lado, y)) { const d = Math.abs(x - (s.x0 + s.x1) / 2); if (!mejor || d < mejor.d) mejor = { x, lado, y, d }; } }
+    s.ojo = mejor;
+  }
+  const casco = montarCasco(escena, { conColgar }); globalThis.__casco = casco;   // (pruebas: dónde han caído los ojos de buey)
+  const vivido = montarAmbiente(escena, inter);   // el barco vivido y el agua y el aire que se mueven (ambiente.js); null si no toca
+
+  // luces de la D: arriba, un charco ámbar sobre cada puesto y una luz del color de cada sala; abajo, como estaban.
+  // Y una roja de emergencia por nivel.
+  const lamparas = ZONAS.flatMap((zn) => {
+    const sd = SALAS.find((q) => q.id === zn.id);
+    if (sd) {
+      const xp = sd.puesto ?? (zn.x0 + zn.x1) / 2, zp = sd.puesto != null ? -1.25 : 0.3;
+      const charco = LZ ? new THREE.SpotLight(LZ.charco.color, LZ.charco.fuerza, 6.5, LZ.charco.angulo, 0.6, 1.3) : new THREE.SpotLight(0xffc27a, 16, 6.5, 0.7, 0.6, 1.3); charco.position.set(xp, 2.75, -0.15); charco.target.position.set(xp, 0.8, zp); escena.add(charco, charco.target);
+      const tono = LZ ? new THREE.PointLight(apagar(LZ.tono.color ?? sd.color, LZ.tono.color ? 1 : LZ.tono.sat), 3.2 * LZ.tono.fuerza, 7.5, 1.5) : new THREE.PointLight(sd.color, 3.2, 7.5, 1.5); tono.position.set((zn.x0 + zn.x1) / 2, 2.55, 0.35); escena.add(tono);
+      const ls = [charco, tono]; for (const l of ls) { l.userData.fuerza = l.intensity; l.userData.zona = zn; }
+      if (zn.id === 'CAMAROTE') { const b = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffe2b0 })); b.position.set(xp, 2.68, -0.15); escena.add(b); charco.userData.bombilla = b; }
+      return ls;
+    }
     const y = zn.id === 'SENTINA' ? YS - 0.15 : zn.id === 'BODEGA' ? -0.8 : SUELO_Y[zn.n] + ALTO_N[zn.n] - 0.35;
-    const fuerza = zn.id === 'SENTINA' ? 1.1 : zn.n === 0 ? 5 : zn.id === 'TORRETA' ? 2.2 : 2.6; const l = new THREE.PointLight(0xffdfae, fuerza, zn.id === 'SENTINA' ? 5 : 8, 1.4); l.userData.fuerza = fuerza; l.position.set((zn.x0 + zn.x1) / 2, y, 0); escena.add(l);
+    const fuerza = (zn.id === 'SENTINA' ? 1.1 : zn.n === 0 ? 5 : zn.id === 'TORRETA' ? 2.2 : 2.6) * (LZ?.lampara.k ?? 1); const l = new THREE.PointLight(LZ?.lampara.color ?? 0xffdfae, fuerza, zn.id === 'SENTINA' ? 5 : 8, 1.4); l.userData.fuerza = fuerza; l.position.set((zn.x0 + zn.x1) / 2, y, 0); escena.add(l);
     if (zn.n !== 0 || zn.id === 'CAMAROTE') { const b = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffe2b0 })); b.position.set(l.position.x, y + 0.08, 0); escena.add(b); l.userData.bombilla = b; }
-    l.userData.zona = zn; return l;
+    l.userData.zona = zn; return [l];
   });
+  // sombras de verdad (prueba, solo con ?sombras=1): las cuatro luces de puesto hacen sombra a lo que no se mueve. Se
+  // calculan una vez al empezar, así que jugando solo cuesta leerlas; los tripulantes y lo que se mueve no dan sombra.
+  const SOMBRAS = TENSION && new URLSearchParams(location.search).get('sombras') === '1'; let sombrasPend = SOMBRAS ? [3, 45, 120] : [], nFot = 0;
+  if (SOMBRAS) {
+    r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.shadowMap.autoUpdate = false;
+    escena.traverse((m) => { if (!m.isMesh || m.isInstancedMesh) return; const mt = Array.isArray(m.material) ? m.material[0] : m.material; if (mt?.isMeshStandardMaterial && !mt.transparent) { m.castShadow = true; m.receiveShadow = true; } });
+    for (const l of lamparas) if (l.isSpotLight) { l.castShadow = true; l.shadow.mapSize.set(1024, 1024); l.shadow.bias = -0.002; l.shadow.normalBias = 0.03; l.shadow.camera.near = 0.25; l.shadow.camera.far = 7; }
+  }
   const roja = new THREE.PointLight(0xff2010, 0, 30, 1); roja.position.set(9, ALTO - 0.3, 0); escena.add(roja);
   const rojaB = new THREE.PointLight(0xff2010, 0, 25, 1); rojaB.position.set(11, YB + 1.2, 0); escena.add(rojaB);
   // agua: sube desde la sentina
-  const agua = new THREE.Mesh(new THREE.BoxGeometry(LARGO, 1, ANCHO), new THREE.MeshStandardMaterial({ color: 0x1a4a7a, transparent: true, opacity: 0.55, side: THREE.DoubleSide }));
+  const agua = new THREE.Mesh(new THREE.BoxGeometry(LARGO, 1, ANCHO), TENSION ? new THREE.MeshStandardMaterial({ color: 0x0b2420, transparent: true, opacity: 0.8, roughness: 0.06, metalness: 0.35, side: THREE.DoubleSide }) : new THREE.MeshStandardMaterial({ color: 0x1a4a7a, transparent: true, opacity: 0.55, side: THREE.DoubleSide }));
+  if (TENSION) agua.material.userData.miedo = 'no';
   escena.add(agua);
+  const tension = TENSION ? montarTension(escena, contenedor, { ancho: ANCHO }) : null;   // humo, ascuas, reflejos del agua y el remate de la imagen (tension.js)
+  const sitioAveria = (a) => { const n = a.n ?? 0, enSent = zonaDe(a.x, n).id === 'SENTINA'; return { x: a.x, y: SUELO_Y[n], z: enSent ? a.lado * 0.25 : a.lado * (Z - 0.2), sentina: enSent }; };
   const averias = new Map(), otros = new Map();
   // memoria de cada jugador para sus gestos (si anda, cuándo lo sacaron, el susto, su voz suavizada)
   const mem = new Map(); let ultimoT = null;
@@ -277,7 +324,7 @@ export function crearEscena(contenedor) {
   }
   // el tripulante de cada uno para verlo fuera (por el periscopio)
   const figuras = new Map();
-  const figura = (i, quien) => { let f = figuras.get(i); if (!f || f.userData.quien !== quien) { f = tripulante(quien).hacer({ color: COLORES[i % COLORES.length] }); f.userData.quien = quien; figuras.set(i, f); } return f; };
+  const figura = (i, quien) => { let f = figuras.get(i); if (!f || f.userData.quien !== quien) { f = tripulante(quien).hacer({ color: COLORES[i % COLORES.length] }); f.userData.quien = quien; f.userData.miedo = 'suave'; figuras.set(i, f); } return f; };
 
   function tamano() { const w = contenedor.clientWidth, h = contenedor.clientHeight; r.setSize(w, h); cam.aspect = w / h; cam.fov = cam.aspect >= 1.35 ? 72 : Math.min(100, (2 * Math.atan((Math.tan(Math.PI / 5) * 1.35) / cam.aspect) * 180) / Math.PI); cam.updateProjectionMatrix(); }
   tamano(); addEventListener('resize', tamano);
@@ -313,15 +360,16 @@ export function crearEscena(contenedor) {
       const dtG = Math.min(0.1, Math.max(0, t - (ultimoT ?? t))); ultimoT = t;
       for (let i = 0; i < e.jugadores.length; i++) { const m = memoria(i); m.voz = suavizar(m.voz, gente[i]?.voz ?? 0, dtG); }
       sustos(e);
-      if (yo.fuera || yo.peri) { r.domElement.style.transform = yo.peri && e.chapuza === 'periscopio' ? 'scaleX(-1)' : ''; return exterior.pintar(r, e, yo, yo.fuera ? 'buzo' : 'peri', t, cam.aspect, { figura: (i) => figura(i, gente[i]?.tripulante), voz: (i) => memoria(i).voz }); }   // fuera, o por el periscopio (al revés si es la chapuza)
+      if (tension) { const d = Math.hypot(e.bicho.x - e.sub.x, e.bicho.y - e.sub.y); tension.capa(t, d < 38 ? 1 - d / 38 : 0); }
+      if (yo.fuera || yo.peri) { callarCarteles(); r.domElement.style.transform = yo.peri && e.chapuza === 'periscopio' ? 'scaleX(-1)' : ''; return exterior.pintar(r, e, yo, yo.fuera ? 'buzo' : 'peri', t, cam.aspect, { figura: (i) => figura(i, gente[i]?.tripulante), voz: (i) => memoria(i).voz }); }   // fuera, o por el periscopio (al revés si es la chapuza)
       r.domElement.style.transform = '';
       const oscuro = e.apagado || e.energia.luces < 1 || !e.fusibles?.luces;
       for (const l of lamparas) {
         const zn = l.userData.zona, fuego = e.averias.some((a) => a.tipo === 'fuego' && zonaDe(a.x, a.n ?? 0) === zn);
-        l.intensity = oscuro ? 0 : l.userData.fuerza * (fuego ? 0.7 + Math.random() * 0.4 : 1);
-        l.userData.bombilla?.material.color.set(oscuro ? 0x1a1711 : 0xffe2b0);
+        l.intensity = oscuro ? 0 : l.userData.fuerza * (fuego ? 0.7 + Math.random() * 0.4 : 1) * (LZ ? parpadeo(t, zn.x0, LZ.parpadeo) : 1);
+        l.userData.bombilla?.material.color.set(oscuro ? 0x1a1711 : LZ?.bombilla ?? 0xffe2b0);
       }
-      ambiente.intensity = oscuro ? 0.05 : 0.24;
+      ambiente.intensity = LZ ? (oscuro ? LZ.ambiente.oscuro : LZ.ambiente.fuerza) : oscuro ? 0.12 : 0.55;
       const alarma = e.avisados.agua + e.avisados.bateria + e.avisados.casco > 0 || e.averias.length > 0;
       roja.intensity = (oscuro ? 1.2 : 0) + (alarma ? (Math.sin(t * 6) > 0 ? 2.5 : 0.2) : 0); rojaB.intensity = roja.intensity * 0.7;
       for (const s of puestos) s.animar(e, t, { oscuro, roja: roja.intensity });
@@ -356,7 +404,7 @@ export function crearEscena(contenedor) {
         const quien = gente[i]?.tripulante;
         if (m && m.userData.quien !== quien) { escena.remove(m); otros.delete(i); m = null; }
         if (!m) {
-          m = new THREE.Group(); const cuerpo = tripulante(quien).hacer({ color: COLORES[i % COLORES.length] }); m.add(cuerpo); m.userData.cuerpo = cuerpo; m.userData.quien = quien;
+          m = new THREE.Group(); const cuerpo = tripulante(quien).hacer({ color: COLORES[i % COLORES.length] }); m.add(cuerpo); m.userData.cuerpo = cuerpo; m.userData.quien = quien; m.userData.miedo = 'suave';
           const n = placa(nombres[i], 0.8, 0.18, { color: COLORES[i % COLORES.length] }); n.position.y = 1.95; m.add(n); m.userData.nombre = n;
           // si la voz con él no conecta (llamada.js), una plaquita debajo del nombre: hay que llamarse por otro lado
           const sv = placa('sin voz', 0.42, 0.1, { color: '#c9c2a8' }); sv.position.y = -0.15; sv.visible = false; n.add(sv); m.userData.sinVoz = sv;   // cuelga del nombre: se gira con él hacia quien mira
@@ -395,10 +443,14 @@ export function crearEscena(contenedor) {
       cam.rotation.y = -yo.rot - Math.PI / 2; cam.rotation.x = yo.mira || 0; cam.rotation.z = balanceo;
       // con la cabeza bajo el agua: niebla azul y cerrada
       escena.fog = cam.position.y < ya ? nieblaAgua : nieblaSeca;
-      escena.background.set(cam.position.y < ya ? 0x0d3550 : 0x0b110e);
+      escena.background.set(cam.position.y < ya ? (TENSION ? 0x07201c : 0x0d3550) : LZ?.fondo ?? 0x0b110e);
+      if (tension) { const k = tension.animar(e, t, { cam, alto: r.domElement.height, ya, sitio: sitioAveria }); nieblaSeca.color.copy(colSeca).lerp(colHumo, k * 0.85); nieblaSeca.far = lejosSeca + (Math.min(lejosSeca, 7.5) - lejosSeca) * k; nieblaSeca.near = (LZ?.niebla.cerca ?? 4) * (1 - 0.6 * k); if (k > 0.01 && !(cam.position.y < ya)) escena.background.copy(nieblaSeca.color); }
+      pintarCarteles(cam);
+      if (sombrasPend.length && !oscuro && ++nFot >= sombrasPend[0]) { sombrasPend.shift(); r.shadowMap.needsUpdate = true; }
+      if (vivido) { relojMiedo(t); vivido.animar(e, t, { oscuro, alto: r.domElement.height }); }
       r.render(escena, cam);
     },
     gestos() { return [...mem.entries()].map(([i, m]) => ({ i, gesto: m.gesto, voz: m.voz })); },   // para las pruebas
-    destruir() { removeEventListener('resize', tamano); r.dispose(); r.domElement.remove(); },
+    destruir() { removeEventListener('resize', tamano); tension?.destruir(); r.dispose(); r.domElement.remove(); },
   };
 }
