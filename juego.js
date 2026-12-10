@@ -248,7 +248,7 @@ function sonidosDeCambios(a, e) {
   // tanda 1
   const c = e.cuenta, ca = a.cuenta;
   if (c && ca) {
-    if (Object.values(e.fusibles).filter((v) => !v).length > Object.values(a.fusibles).filter((v) => !v).length) { efecto.chispa(); escena?.temblar(0.05); }
+    if (Object.values(e.fusibles).filter((v) => !v).length > Object.values(a.fusibles).filter((v) => !v).length) { efecto.chispa(); escena?.temblar(0.05); aviso('Ha saltado un fusible. El CUADRO está abajo, en la SENTINA: se baja por el hueco de la litera del CAMAROTE', 7000); }
     if (c.senuelos > ca.senuelos) efecto.disparo();
     if (c.bengalas > ca.bengalas) efecto.bengala();
     if (c.pesas > ca.pesas) { efecto.estruendo(); escena?.temblar(0.4); }

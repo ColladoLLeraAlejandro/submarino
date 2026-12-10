@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { placa, nota } from './arte.js';
 import { ALMACEN, DA, PUNTOS, SIS5, GRACIA, LEVANTA, girando } from './logica.js';
 import { SUELO_Y, LARGO } from './barco.js';
+import { vestir } from './objetos.js';
 const YB = SUELO_Y[1], YT = SUELO_Y[2], ZS = 0.45; // suelo de abajo, suelo de la torreta, pared de la sentina
 
 const gris = (v, extra = {}) => new THREE.MeshStandardMaterial({ color: new THREE.Color(v, v, v), roughness: 0.75, metalness: 0.25, ...extra });
@@ -49,7 +50,7 @@ export function montarTrucos(escena, inter, { ANCHO = 3, miAsiento = () => 0 } =
         },
       });
       const piezas = [];
-      for (let n = 0; n < (h === 'fusibles' ? 4 : 2); n++) piezas.push(h === 'fusibles' ? cil(0.035, 0.16, M.ambar, lx(x) - 0.24 + n * 0.16, 0.65, 0.22, g) : cil(0.03, 0.42, M.rojo, lx(x) - 0.12 + n * 0.24, 0.78, 0.22, g));
+      for (let n = 0; n < (h === 'fusibles' ? 4 : 2); n++) piezas.push(h === 'fusibles' ? vestir(cil(0.035, 0.16, M.ambar, lx(x) - 0.24 + n * 0.16, 0.65, 0.22, g), 'fusible') : vestir(cil(0.03, 0.42, M.rojo, lx(x) - 0.12 + n * 0.24, 0.78, 0.22, g), 'bengala'));
       const cuchara = h === 'fusibles' ? caja(0.28, 0.012, 0.05, M.claro, lx(x), 0.58, 0.3, g) : null;
       enG(g, nota(texto, 0.62, 0.3), lx(x), 1.4, 0.43);
       anim.push((e) => { piezas.forEach((p, n) => { p.visible = n < e.stock[h]; }); if (cuchara) cuchara.visible = e.stock.fusibles === 0 && !e.jugadores.some((j) => j.lleva === 'cuchara'); });
@@ -65,7 +66,8 @@ export function montarTrucos(escena, inter, { ANCHO = 3, miAsiento = () => 0 } =
       accion: (e) => (yoLlevo(e) === 'senuelo' ? { t: 'dejar', h: 'senuelos' } : { t: 'coger', h: 'senuelos' }),
       rotulo: (e) => (yoLlevo(e) === 'senuelo' ? 'Devolver el señuelo a la caja' : yoLlevo(e) ? 'Llevas las manos ocupadas' : e.stock.senuelos > 0 ? `Coger un SEÑUELO (quedan ${e.stock.senuelos}): se dispara por el tubo de MÁQUINAS (popa, arriba)` : 'No quedan señuelos'),
     });
-    const latas = [0, 1].map((n) => cil(0.08, 0.22, M.claro, -0.12 + n * 0.24, 0.53, 0.3, g));
+    vestir(c, 'cajaSenuelos');
+    const latas = [0, 1].map((n) => vestir(cil(0.08, 0.22, M.claro, -0.12 + n * 0.24, 0.53, 0.3, g), 'senuelo'));
     const n = nota(['SEÑUELOS', 'llévalo a popa:', 'tubo de MÁQUINAS'], 0.5, 0.3); n.rotation.x = -Math.PI / 2; n.position.set(0, 0.215, 0.16); c.add(n);
     enG(g, placa('SEÑUELOS  (E)', 0.9, 0.18), 0, 0.95, 0.02);
     anim.push((e) => latas.forEach((l, k) => { l.visible = k < e.stock.senuelos; }));
@@ -74,7 +76,7 @@ export function montarTrucos(escena, inter, { ANCHO = 3, miAsiento = () => 0 } =
   // ---------- SENTINA: cuadro de fusibles en la pared de estribor del tubo, a la altura de quien va a gatas ----------
   {
     const g = pared(PUNTOS.cuadro, 1, YB, ZS), y0 = 0.42;
-    caja(1.05, 0.5, 0.06, M.cuerpo, 0, y0, 0.03, g);
+    vestir(caja(1.05, 0.5, 0.06, M.cuerpo, 0, y0, 0.03, g), 'cuadro');
     enG(g, placa('CUADRO DE FUSIBLES', 0.9, 0.12), 0, y0 + 0.33, 0.07);
     enG(g, nota(['Si se apaga un piloto:', 'repuesto en la taquilla', 'del CAMAROTE'], 0.42, 0.24, { giro: -0.03 }), 0.78, y0 + 0.05, 0.01);
     SIS5.forEach((k, i) => {
@@ -88,7 +90,8 @@ export function montarTrucos(escena, inter, { ANCHO = 3, miAsiento = () => 0 } =
           return `¡FUSIBLE DE ${NOMBRE[k]} FUNDIDO! Trae un repuesto de la taquilla del CAMAROTE`;
         },
       });
-      const fus = cil(0.03, 0.16, M.ambar, 0, 0.02, 0.05, zocalo);
+      vestir(zocalo, 'zocalo');
+      const fus = vestir(cil(0.03, 0.16, M.ambar, 0, 0.02, 0.05, zocalo), 'fusible');
       const piloto = pon(new THREE.Mesh(new THREE.SphereGeometry(0.03, 10, 8), new THREE.MeshBasicMaterial({ color: 0x3fcf73 })), 0, 0.11, 0.04, zocalo);
       const et = placa(NOMBRE[k], 0.17, 0.06, { letra: 0.7 }); et.position.set(0, -0.11, 0.03); zocalo.add(et);
       anim.push((e, t) => {
@@ -100,7 +103,7 @@ export function montarTrucos(escena, inter, { ANCHO = 3, miAsiento = () => 0 } =
   // ---------- TIMÓN: palanca de POSAR, de pie junto al puesto ----------
   {
     const x = 10.55;
-    caja(0.16, 0.9, 0.16, M.oscuro, x, 0.45, -Z + 0.55);
+    vestir(caja(0.16, 0.9, 0.16, M.oscuro, x, 0.45, -Z + 0.55), 'poste');
     const eje = new THREE.Group(); eje.position.set(x, 0.92, -Z + 0.55); escena.add(eje);
     const brazo = cil(0.025, 0.5, M.claro, 0, 0.25, 0, eje);
     const pomo = registra(pon(new THREE.Mesh(new THREE.SphereGeometry(0.07, 14, 10), M.ambar), 0, 0.52, 0, eje), {
@@ -113,11 +116,12 @@ export function montarTrucos(escena, inter, { ANCHO = 3, miAsiento = () => 0 } =
   // ---------- TORRETA: lanzabengalas, en estribor; el tubo sale por el techo ----------
   {
     const x = PUNTOS.bengala, ZT = 1.0;
-    cil(0.09, 0.9, M.cuerpo, x, YT + 1.35 + 0.45, ZT - 0.35);
+    vestir(cil(0.09, 0.9, M.cuerpo, x, YT + 1.35 + 0.45, ZT - 0.35), 'tuboLanza');
     const recamara = registra(caja(0.3, 0.3, 0.3, M.oscuro, x, YT + 1.2, ZT - 0.35), {
       id: 'bengala', sala: 4, cerca: PUNTOS.bengala, accion: { t: 'bengala' },
       rotulo: (e) => (e.bengala ? `Bengala ardiendo fuera (${Math.max(0, e.bengala.hasta - e.t).toFixed(0)} s)` : yoLlevo(e) === 'bengala' ? 'DISPARAR LA BENGALA: 20 s de luz, la criatura huye (luego vuelve)' : 'LANZABENGALAS: trae una bengala de la taquilla del CAMAROTE'),
     });
+    vestir(recamara, 'recamara');
     const tapa = caja(0.26, 0.04, 0.26, gris(1, { color: 0xc0463a }), 0, 0.17, 0, recamara);
     const brillo = new THREE.PointLight(0xff5030, 0, 3, 1.5); brillo.position.set(x, YT + 1.6, ZT - 0.6); escena.add(brillo);
     pegar(placa('TORRETA: LANZABENGALAS', 0.9, 0.13), x, YT + 1.5, ZT - 0.52, ESTRIBOR);
@@ -132,6 +136,7 @@ export function montarTrucos(escena, inter, { ANCHO = 3, miAsiento = () => 0 } =
       id: 'soltar', sala: 3, cerca: x, accion: { t: 'soltar' },
       rotulo: (e) => (e.pesas > 0 ? `SOLTAR UNA PESA DE LASTRE: subís 30 m de golpe, con estruendo (quedan ${e.pesas})` : 'Ya no quedan pesas de lastre'),
     });
+    vestir(tr, 'trampilla');
     const anillas = [0, 1, 2, 3].map((n) => { const a = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.015, 8, 18), M.claro); a.rotation.x = Math.PI / 2; a.position.set(0.12 + (n % 2) * 0.2, 0.03, -0.12 + Math.floor(n / 2) * 0.24); tr.add(a); return a; });
     const n = nota(['LASTRE: tira de una anilla:', 'SUBÍS 30 m DE GOLPE', 'para huir. ¡Mucho ruido!'], 0.8, 0.32); n.rotation.x = -Math.PI / 2; n.rotation.z = Math.PI / 2; n.position.set(-0.3, 0.02, 0); tr.add(n);
     pegar(placa('PESAS DE LASTRE ↓', 0.6, 0.12), x, YB + 0.62, -ZS + 0.01, BABOR);
@@ -157,7 +162,7 @@ export function montarTrucos(escena, inter, { ANCHO = 3, miAsiento = () => 0 } =
   // ---------- MÁQUINAS: tubo de señuelos, en el mamparo de popa ----------
   {
     const x = LARGO - 0.3;
-    const tubo = cil(0.13, 0.6, M.cuerpo, x, 0.6, 0.6); tubo.rotation.z = Math.PI / 2;
+    const tubo = vestir(cil(0.13, 0.6, M.cuerpo, x, 0.6, 0.6), 'tuboSenuelos'); tubo.rotation.z = Math.PI / 2;
     const tapa = registra(cil(0.15, 0.06, M.rojo, x - 0.32, 0.6, 0.6), {
       id: 'senuelo', sala: 2, cerca: PUNTOS.tubo, accion: { t: 'senuelo' },
       rotulo: (e) => (e.senuelo ? `Señuelo sonando fuera (${Math.max(0, e.senuelo.hasta - e.t).toFixed(0)} s)` : yoLlevo(e) === 'senuelo' ? 'DISPARAR EL SEÑUELO: suena 30 s detrás del barco y se lleva a la criatura' : 'Tubo de SEÑUELOS: trae uno de la caja de la BODEGA (proa, abajo)'),
@@ -169,10 +174,10 @@ export function montarTrucos(escena, inter, { ANCHO = 3, miAsiento = () => 0 } =
 
   // lo que llevas en la mano (las herramientas nuevas), abajo a la derecha de la vista
   const mano = {
-    fusible: (() => { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.2, 12), M.ambar); m.rotation.z = 1.2; return m; })(),
+    fusible: (() => { const m = vestir(new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.2, 12), M.ambar), 'fusible'); m.rotation.z = 1.2; return m; })(),
     cuchara: (() => { const g = new THREE.Group(); caja(0.3, 0.015, 0.04, M.claro, 0, 0, 0, g); const c = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 6), M.claro); c.scale.y = 0.3; c.position.x = 0.17; g.add(c); g.rotation.y = 0.6; return g; })(),
-    bengala: (() => { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.42, 12), M.rojo); m.rotation.z = 0.5; return m; })(),
-    senuelo: new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.22, 14), M.claro),
+    bengala: (() => { const m = vestir(new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.42, 12), M.rojo), 'bengala'); m.rotation.z = 0.5; return m; })(),
+    senuelo: vestir(new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.22, 14), M.claro), 'senuelo'),
   };
   let antes = 0;
   return {

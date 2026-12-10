@@ -4,6 +4,8 @@ import * as THREE from 'three';
 import { placa, nota } from './arte.js';
 import { ESCLUSA } from './buzo.js';
 import { SUELO_Y, LARGO } from './barco.js';
+import { tapar, trajeBuzo, vestirCarrete } from './objetos.js';
+import { TENSION } from './tension.js';
 const YB = SUELO_Y[1], ALTO = 2.0, Z = 1.5, XC = ESCLUSA.dentro;
 const gris = (v, extra = {}) => new THREE.MeshStandardMaterial({ color: new THREE.Color(v, v, v), roughness: 0.75, metalness: 0.4, ...extra });
 const invisible = new THREE.MeshBasicMaterial({ visible: false });
@@ -61,6 +63,7 @@ export function montarEsclusa(escena, inter, { miAsiento = () => 0 } = {}) {
   caja(0.42, 0.7, 0.3, tela, 0, 1.05, 0, traje); caja(0.16, 0.6, 0.18, tela, -0.11, 0.42, 0, traje); caja(0.16, 0.6, 0.18, tela, 0.11, 0.42, 0, traje);
   const casco = pon(new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 12), gris(0.6, { color: 0xa08a4a, metalness: 0.8 })), 0, 1.6, 0, traje);
   pon(new THREE.Mesh(new THREE.CircleGeometry(0.1, 16), gris(0.1, { color: 0x203040, metalness: 0.9 })), 0, 1.6, -0.21, traje).rotation.y = Math.PI;
+  if (TENSION) { tapar(...traje.children); traje.add(trajeBuzo()); }
   caja(0.5, 0.05, 0.05, claro, ESCLUSA.traje.x, YB + 1.85, Z - 0.32);
   registra(pon(new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.9, 0.5), invisible), ESCLUSA.traje.x, YB + 0.95, Z - 0.32), {
     id: 'traje', cerca: ESCLUSA.traje.x, mantener: true, accion: { t: 'traje' },
@@ -73,6 +76,7 @@ export function montarEsclusa(escena, inter, { miAsiento = () => 0 } = {}) {
   const tambor = pon(new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.4, 18), gris(0.3)), 0, 0, 0, car); tambor.rotation.x = Math.PI / 2;
   const vuelta = pon(new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.04, 6, 18), gris(1, { color: 0xb89a50 })), 0, 0, 0, car);
   const mani = pon(new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.36, 0.05), claro), 0, 0.15, -0.24, car);
+  vestirCarrete(car, tambor, vuelta, mani);
   caja(0.5, 0.55, 0.06, oscuro, ESCLUSA.carrete.x, YB + 0.28, Z - 0.12);
   registra(pon(new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.8, 0.6), invisible), ESCLUSA.carrete.x, YB + 0.55, Z - 0.38), {
     id: 'carrete', cerca: ESCLUSA.carrete.x, mantener: true, accion: (e) => (e.buzo ? { t: 'recoger' } : { t: 'nada' }),

@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { sistemas, fichasUsadas, FICHAS, UMBRAL, hayFuego } from './logica.js';
 import { esCartel, CARTELES_NUEVOS } from './miedo.js';
+import { vestir, rematarExtintor } from './objetos.js';
 import { TENSION } from './tension.js';
 
 export const PALETA = { metal: '#4f6a57', oxido: '#7a5132', rojo: '#e0483c', verde: '#3fcf73', ambar: '#e6a23c', hueso: '#e8dfc4', fondo: '#1b2420', cobre: '#b87333', fosforo: '#7dff9a' };
@@ -632,6 +633,7 @@ export function herramienta(tipo) {
     k.cil(0.03, 0.06, mat().cromo, 0, 0.37, 0); k.caja(0.14, 0.025, 0.035, mat().hierro, 0.03, 0.41, 0); k.caja(0.12, 0.02, 0.03, mat().hierro, 0.04, 0.37, 0).rotation.z = -0.35;
     k.pon(new THREE.ConeGeometry(0.035, 0.1, 10), mat().hierro, -0.09, 0.36, 0).rotation.z = Math.PI / 2;
     k.caja(0.1, 0.09, 0.005, luz(0xe8dfc4), 0, 0.16, 0.0845);
+    rematarExtintor(g);
   }
   return g;
 }
@@ -643,7 +645,7 @@ export function estante(tipo) {
   k.caja(0.9, 0.3, 0.02, ang, 0, 1.3, -0.03);
   const h = herramienta(tipo); h.position.set(tipo === 'parche' ? -0.12 : 0, 0.97, -0.2); h.scale.setScalar(tipo === 'parche' ? 1 : 1.15); g.add(h);
   if (tipo === 'parche') { const h2 = herramienta('parche'); h2.position.set(0.22, 0.47, -0.2); h2.rotation.y = 0.5; g.add(h2); const h3 = herramienta('parche'); h3.position.set(0.24, 0.97, -0.2); h3.rotation.y = -0.4; g.add(h3); }
-  else { k.cil(0.16, 0.26, M(0x8b97a0, { metalness: 0.6, roughness: 0.4 }), -0.15, 0.6, -0.2); const n = nota(['¡Devuélvelo aquí!'], 0.34, 0.12, { giro: 0.05 }); n.position.set(0.2, 0.58, -0.39); n.rotation.y = Math.PI; g.add(n); }
+  else { vestir(k.cil(0.16, 0.26, M(0x8b97a0, { metalness: 0.6, roughness: 0.4 }), -0.15, 0.6, -0.2), 'cubo'); const n = nota(['¡Devuélvelo aquí!'], 0.34, 0.12, { giro: 0.05 }); n.position.set(0.2, 0.58, -0.39); n.rotation.y = Math.PI; g.add(n); }
   const p = placa(tipo === 'parche' ? 'PARCHES  (E)' : 'EXTINTOR  (E)', 0.86, 0.2, { color: tipo === 'parche' ? '#7fd0ff' : '#ff9a70' }); p.position.set(0, 1.3, -0.045); p.rotation.y = Math.PI; g.add(p);
   return { grupo: g, pieza: h };
 }

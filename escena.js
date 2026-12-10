@@ -13,6 +13,7 @@ import { tripulante } from './tripulantes.js';
 import { luz, conMiedo, apagar, parpadeo, esCartel, pintarCarteles, relojMiedo, CARTELES_NUEVOS, callarCarteles } from './miedo.js';
 import { montarAmbiente } from './ambiente.js';
 import { TENSION, montarTension } from './tension.js';
+import { vestir } from './objetos.js';
 const LZ = luz('dentro');   // luces de la variante de miedo (null: como estaba)
 import { montarCasco, SALAS, techoEn } from './casco.js';
 import { COLORES, gestoDe, suavizar, TIEMPOS } from './gente.js';
@@ -143,6 +144,7 @@ export function crearEscena(contenedor) {
     for (const [dx, dz, w, d] of [[-0.37, 0, 0.05, 0.66], [0.37, 0, 0.05, 0.66], [0, -0.32, 0.78, 0.05]]) caja(w, 0.05, d, G.ambar, p.x + dx, 0.025, p.z + dz);
     const n = nota(['HUECO → SENTINA', 'solo de bajada.', 'Para volver: gatear', 'a BODEGA o ESCLUSA', 'y subir por la escala'], 0.5, 0.42); n.rotation.x = -Math.PI / 2; n.rotation.z = Math.PI / 2; n.position.set(p.x - 0.6, 0.012, p.z + 0.15); escena.add(n);
     const pl = placa('HUECO DE LA LITERA ↓ SENTINA', 1.0, 0.16); pegar(pl, p.x, 1.0, Z - 0.42, EST);
+    if (TENSION) pegar(placa('↓ CUADRO DE FUSIBLES', 0.8, 0.14, { color: '#ffc45e' }), p.x, 0.8, Z - 0.42, EST);
     // abajo: aviso de que por aquí no se sube
     const nb = placa('↑ hueco: NO se sube', 0.5, 0.1); pegar(nb, p.x, YS - 0.15, 0.44, EST);
   }
@@ -160,11 +162,11 @@ export function crearEscena(contenedor) {
     for (const y of [0.55, 1.4]) { caja(1.9, 0.12, 0.75, G.madera, 15.0, y, Z - 0.38); }
     caja(1.9, 0.08, 0.65, gris(1, { color: 0x5a6a5e }), 15.0, 1.5, Z - 0.38);                        // colchón de arriba
     for (const x of [14.05, 15.95]) caja(0.06, 1.6, 0.06, G.viga, x, 0.8, Z - 0.05), caja(0.06, 1.6, 0.06, G.viga, x, 0.8, Z - 0.72);
-    bulto('COCINA', 0.8, 0.9, 0.55, G.claro, 12.7, 0, -Z + 0.3, ['cafetera: de adorno', '(de momento)'], -1);
+    vestir(bulto('COCINA', 0.8, 0.9, 0.55, G.claro, 12.7, 0, -Z + 0.3, ['cafetera: de adorno', '(de momento)'], -1), 'cocina', 1);
     cil(0.08, 0.22, G.ambar, 12.6, 1.01, -Z + 0.3); cil(0.02, 0.12, G.claro, 12.7, 1.08, -Z + 0.35).rotation.z = 1.2;
-    bulto('RADIO', 0.55, 0.4, 0.35, G.viga, 14.0, 0.75, -Z + 0.2, ['de adorno'], -1);
-    caja(0.7, 0.75, 0.5, G.madera, 14.0, 0.375, -Z + 0.27);
-    bulto('GRAMÓFONO', 0.45, 0.3, 0.45, G.madera, 15.2, 0.75, -Z + 0.25, null, -1); caja(0.6, 0.75, 0.55, G.madera, 15.2, 0.375, -Z + 0.3);
+    vestir(bulto('RADIO', 0.55, 0.4, 0.35, G.viga, 14.0, 0.75, -Z + 0.2, ['de adorno'], -1), 'radio', 1);
+    vestir(caja(0.7, 0.75, 0.5, G.madera, 14.0, 0.375, -Z + 0.27), 'mueble', 1);
+    vestir(bulto('GRAMÓFONO', 0.45, 0.3, 0.45, G.madera, 15.2, 0.75, -Z + 0.25, null, -1), 'gramofono'); vestir(caja(0.6, 0.75, 0.55, G.madera, 15.2, 0.375, -Z + 0.3), 'mueble', 1);
     { const b = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.3, 14, 1, true), G.ambar); b.position.set(15.25, 1.25, -Z + 0.3); b.rotation.z = 0.6; escena.add(b); }
     cil(0.06, 0.12, gris(1, { color: 0x8a9aa0, transparent: true, opacity: 0.7 }), 15.5, 0.81, -Z + 0.4);           // bote del dinero
   }
@@ -207,8 +209,8 @@ export function crearEscena(contenedor) {
   {
     for (let n = 0; n < 6; n++) { const x = 6.2 + (n % 3) * 0.85, z = -1.15 + Math.floor(n / 3) * 0.8; caja(0.75, 0.02, 0.7, gris(0.18), x, YB + 0.01, z); }
     if (!CARTELES_NUEVOS) pegar(placa('ESTIBA: 6 HUECOS PARA CAJAS (tanda 5)', 1.5, 0.14), 7.05, YB + 1.1, -Z + 0.01, BAB);
-    bulto('BANCO DE TALLER', 1.2, 0.8, 0.55, G.madera, 1.2, YB, Z - 0.3, ['soldador: tanda 3'], 1);
-    caja(0.6, 0.5, 0.5, G.madera, 0.8, YB + 0.25, -Z + 0.35); caja(0.5, 0.4, 0.5, G.madera, 1.5, YB + 0.2, -Z + 0.35);
+    vestir(bulto('BANCO DE TALLER', 1.2, 0.8, 0.55, G.madera, 1.2, YB, Z - 0.3, ['soldador: tanda 3'], 1), 'banco', -1);
+    vestir(caja(0.6, 0.5, 0.5, G.madera, 0.8, YB + 0.25, -Z + 0.35), 'cajon'); vestir(caja(0.5, 0.4, 0.5, G.madera, 1.5, YB + 0.2, -Z + 0.35), 'cajon');
   }
   // SENTINA (9–16): tubo de gatear; el cuadro de fusibles y las anillas los pone trucos.js
   {
@@ -232,7 +234,7 @@ export function crearEscena(contenedor) {
   {
     for (let n = 0; n < 3; n++) caja(0.5, 0.02, 0.5, gris(0.18), 18.3 + n * 0.6, YB + 0.01, -Z + 0.35);
     pegar(placa('PAÑOL: 3 CAJAS', 0.7, 0.12), 18.9, YB + 0.9, -Z + 0.01, BAB);
-    bulto('PALANQUETA', 0.6, 0.05, 0.2, G.claro, 17.9, YB + 0.95, -Z + 0.15, null, -1);
+    vestir(bulto('PALANQUETA', 0.6, 0.05, 0.2, G.claro, 17.9, YB + 0.95, -Z + 0.15, null, -1), 'palanqueta');
   }
   // nombre de cada zona: cartel colgado del techo (por las dos caras) y pintado en el suelo
   for (const zn of ZONAS) {
@@ -251,6 +253,7 @@ export function crearEscena(contenedor) {
   const estantes = {};
   for (const [h, x] of Object.entries(ESTANTES)) { const { grupo, pieza } = estante(h); grupo.position.set(x, 0, Z); escena.add(grupo); estantes[h] = pieza; }
   escena.add(cam);
+  if (globalThis.__foco) { const f = new THREE.PointLight(0xfff2dc, globalThis.__foco, 7, 1.3); cam.add(f); }   // (pruebas: una linterna en la frente para fotografiar los objetos)
   const enMano = { parche: herramienta('parche'), extintor: herramienta('extintor') };
   for (const h of Object.values(enMano)) { h.position.set(0.36, -0.4, -0.62); h.scale.setScalar(0.6); h.rotation.set(0.2, -0.5, 0); h.visible = false; cam.add(h); }
   // penumbra general: un cielo azul de mar arriba y casi nada abajo (dirección D)
@@ -271,6 +274,10 @@ export function crearEscena(contenedor) {
   const zonaPieza = (m) => { if (!m.userData.zonaId) { const v = m.getWorldPosition(new THREE.Vector3()); m.userData.zonaId = m.userData.zona || zonaDe(v.x, nivelDeY(v.y)).id; } return m.userData.zonaId; };
   const rayo = new THREE.Raycaster(), halo = new THREE.MeshBasicMaterial({ color: 0xffd24a, side: THREE.BackSide });
   let apuntado = null, haloM = null;
+  const cajaM = new THREE.Box3(), puntoM = new THREE.Vector3(); let marcaVista = false;
+  const marca = document.createElement('div'); marca.id = 'marca'; marca.style.cssText = 'position:fixed;left:0;top:0;pointer-events:none;z-index:3;opacity:0;transition:opacity .1s;';
+  for (const [v, h] of [['top', 'left'], ['top', 'right'], ['bottom', 'left'], ['bottom', 'right']]) { const i = document.createElement('i'); i.style.cssText = `position:absolute;${v}:0;${h}:0;width:11px;height:11px;border-${v}:2px solid #ffcf5a;border-${h}:2px solid #ffcf5a;filter:drop-shadow(0 0 3px rgba(255,190,60,.7));`; marca.appendChild(i); }
+  if (TENSION) contenedor.appendChild(marca);
   const quitaHalo = () => { if (haloM) { haloM.parent?.remove(haloM); haloM = null; } };
   // ================= el casco en tubo (casco.js) =================
   // 1. fuera la estructura cuadrada de las salas de arte (cuadernas, baos y sus remaches): el tubo trae la suya
@@ -366,7 +373,19 @@ export function crearEscena(contenedor) {
       rayo.far = 4.2;
       let m = zona ? rayo.intersectObjects(inter.filter((o) => zonaPieza(o) === zona && seVe(o)), true)[0]?.object || null : null;
       while (m && !m.userData.id) m = m.parent;
-      if (m !== apuntado) {
+      if (TENSION) {   // (10-12, tarde) la marca de lo que apuntas son cuatro esquinas finas alrededor de la pieza, no un volumen amarillo
+        apuntado = m; let ver = false;
+        if (m && !m.userData.puesto && !m.userData.paso && !m.userData.sinHalo) {
+          const hm = m.userData.haloDe || m; hm.updateWorldMatrix(true, false);
+          if (hm.geometry) { if (!hm.geometry.boundingBox) hm.geometry.computeBoundingBox(); cajaM.copy(hm.geometry.boundingBox).applyMatrix4(hm.matrixWorld); } else cajaM.setFromObject(hm);
+          let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, bien = true;
+          for (let i = 0; i < 8; i++) { puntoM.set(i & 1 ? cajaM.max.x : cajaM.min.x, i & 2 ? cajaM.max.y : cajaM.min.y, i & 4 ? cajaM.max.z : cajaM.min.z).project(cam); if (puntoM.z > 1) { bien = false; break; }
+            const sx = (puntoM.x * 0.5 + 0.5) * b.width, sy = (0.5 - puntoM.y * 0.5) * b.height; x0 = Math.min(x0, sx); x1 = Math.max(x1, sx); y0 = Math.min(y0, sy); y1 = Math.max(y1, sy); }
+          if (bien) { const w = Math.min(b.width * 0.6, Math.max(26, x1 - x0 + 10)), h = Math.min(b.height * 0.6, Math.max(26, y1 - y0 + 10)), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+            marca.style.transform = `translate(${Math.round(b.left + cx - w / 2)}px, ${Math.round(b.top + cy - h / 2)}px)`; marca.style.width = Math.round(w) + 'px'; marca.style.height = Math.round(h) + 'px'; ver = true; }
+        }
+        if (ver !== marcaVista) { marcaVista = ver; marca.style.opacity = ver ? '1' : '0'; }
+      } else if (m !== apuntado) {
         quitaHalo(); apuntado = m;
         if (m && !m.userData.puesto && !m.userData.paso && !m.userData.sinHalo) { haloM
  = new THREE.Mesh((m.userData.haloDe || m).geometry, halo); haloM.scale.setScalar(m.userData.haloDe ? 1.08 : 1.14); haloM.raycast = () => {}; (m.userData.haloDe || m).add(haloM); }
@@ -477,6 +496,6 @@ export function crearEscena(contenedor) {
       r.render(escena, cam);
     },
     gestos() { return [...mem.entries()].map(([i, m]) => ({ i, gesto: m.gesto, voz: m.voz })); },   // para las pruebas
-    destruir() { removeEventListener('resize', tamano); tension?.destruir(); r.dispose(); r.domElement.remove(); },
+    destruir() { removeEventListener('resize', tamano); marca.remove(); tension?.destruir(); r.dispose(); r.domElement.remove(); },
   };
 }

@@ -5,6 +5,8 @@ import * as THREE from 'three';
 import { placa, nota } from './arte.js';
 import { TUBOS, COLORES, BANCO, SOLDAR, SALTA, PUERTA_X, sinColor } from './logica.js';
 import { SUELO_Y, zonaDe } from './barco.js';
+import { vestir, soldadorNuevo } from './objetos.js';
+import { TENSION } from './tension.js';
 const YB = SUELO_Y[1], YT = SUELO_Y[2];
 const COLOR = { roja: 0xb8382c, azul: 0x2f62b8, amarilla: 0xd8b02a };
 const gris = (v, extra = {}) => new THREE.MeshStandardMaterial({ color: new THREE.Color(v, v, v), roughness: 0.7, metalness: 0.35, ...extra });
@@ -108,6 +110,7 @@ export function montarTuberias(escena, inter, { miAsiento = () => 0 } = {}) {
 
   // ---------- el soldador, en el banco de taller de la BODEGA ----------
   const soldador = () => {
+    if (TENSION) return soldadorNuevo();
     const g = new THREE.Group();
     pon(new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.14, 0.12), gris(0.3)), 0, 0, 0, g);
     const boq = pon(new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.03, 0.26, 10), gris(0.6)), 0.17, 0.03, 0, g); boq.rotation.z = Math.PI / 2;
@@ -115,7 +118,7 @@ export function montarTuberias(escena, inter, { miAsiento = () => 0 } = {}) {
     return g;
   };
   const enBanco = soldador(); enBanco.position.set(BANCO.x, YB + 0.88, 1.2); enBanco.rotation.y = -0.4; escena.add(enBanco);
-  const cargas = [0, 1, 2].map((n) => pon(new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.12, 10), gris(1, { color: 0x6a8a5a })), BANCO.x + 0.25 + n * 0.08, YB + 0.86, 1.3));
+  const cargas = [0, 1, 2].map((n) => vestir(pon(new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.12, 10), gris(1, { color: 0x6a8a5a })), BANCO.x + 0.25 + n * 0.08, YB + 0.86, 1.3), 'carga'));
   registra(pon(new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.35, 0.4), invisible), BANCO.x, YB + 0.95, 1.2), {
     id: 'soldador', cerca: BANCO.x, zona: 'BODEGA',
     accion: (e) => (yoLlevo(e) === 'soldador' ? { t: 'dejar', h: 'soldador' } : { t: 'coger', h: 'soldador' }),
