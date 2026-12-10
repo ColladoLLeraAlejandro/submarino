@@ -671,6 +671,37 @@ export function averiaVista(tipo, lado) {
     // grieta en la pared a media altura, chorro hacia dentro y charco
     const y0 = 1.55, dentro = -lado;
     for (const [a, w] of [[0.5, 0.34], [-0.7, 0.22], [2.2, 0.26]]) k.caja(w, 0.035, 0.02, luz(0x050607), Math.cos(a) * w * 0.3, y0 + Math.sin(a) * w * 0.3, lado * 0.17).rotation.z = a;
+    if (TENSION) {
+      // (10-12, tarde) agua a presión: un abanico de gotas que sale de la grieta, salpica donde cae y deja bruma; la pared chorrea y el charco hace ondas
+      const JET = 620, SALP = 90, BRUMA = 44, N = JET + SALP + BRUMA, sem = new Float32Array(N), cla = new Float32Array(N);
+      for (let i = 0; i < N; i++) { sem[i] = (i + Math.random() * 0.8) / N; cla[i] = i < JET ? 0 : i < JET + SALP ? 1 : 2; }
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3)); geo.setAttribute('aS', new THREE.BufferAttribute(sem, 1)); geo.setAttribute('aK', new THREE.BufferAttribute(cla, 1));
+      const uni = { uT: { value: 0 }, uS: { value: 1 }, uL: { value: lado }, uTam: { value: 9 } };
+      const pts = new THREE.Points(geo, new THREE.ShaderMaterial({ uniforms: uni, transparent: true, depthWrite: false, vertexShader: `
+        attribute float aS; attribute float aK; uniform float uT, uS, uL, uTam; varying float vA;
+        float h(float x) { return fract(sin(x * 127.1) * 43758.5453); }
+        void main() { float r1 = h(aS * 7.0 + 1.0), r2 = h(aS * 13.0 + 2.0), r3 = h(aS * 29.0 + 3.0), d = -uL, tam = 1.0; vec3 p;
+          if (aK < 0.5) { float T = 0.62, v = fract(uT / T * (0.85 + 0.3 * r3) + aS * 37.0), tt = v * T, v0 = (0.95 + 0.6 * r1) * uS;
+            p = vec3((r2 - 0.5) * 0.7 * tt, ${y0.toFixed(2)} + (r3 - 0.35) * 0.9 * tt - 4.9 * tt * tt, uL * 0.15 + d * v0 * tt);
+            vA = 0.5 * smoothstep(0.0, 0.04, v) * step(0.03, p.y); tam = 0.22 + 0.5 * v + 0.5 * r2 * v; }
+          else if (aK < 1.5) { float v = fract(uT * (1.6 + r3) + aS * 53.0), a = r1 * 6.283, rr = (0.12 + 0.42 * r2) * v;
+            p = vec3(cos(a) * rr, 0.03 + sin(v * 3.1416) * (0.08 + 0.26 * r3), d * 0.72 * uS + sin(a) * rr * 0.8); vA = 0.4 * (1.0 - v); tam = 0.3; }
+          else { float v = fract(uT * 0.35 * (0.6 + r3) + aS * 71.0);
+            p = r1 > 0.5 ? vec3((r2 - 0.5) * 0.4 * (0.3 + v), ${y0.toFixed(2)} + (r3 - 0.5) * 0.3 + v * 0.25, uL * 0.12 + d * v * 0.5) : vec3((r2 - 0.5) * 0.6, 0.12 + v * 0.6, d * 0.7 * uS + (r3 - 0.5) * 0.6);
+            vA = 0.07 * sin(v * 3.1416); tam = 9.0 + 8.0 * v; }
+          vA *= uS; vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv; gl_PointSize = clamp(uTam * tam * 3.0 / max(0.05, -mv.z), 1.5, 150.0); }`,
+        fragmentShader: `varying float vA; void main() { float d = length(gl_PointCoord - 0.5) * 2.0; if (d > 1.0) discard; gl_FragColor = vec4(0.6, 0.78, 0.74, vA * (1.0 - d)); }` }));
+      pts.frustumCulled = false; pts.renderOrder = 5; g.add(pts);
+      // la pared chorrea por debajo de la grieta
+      const cv = document.createElement('canvas'); cv.width = 64; cv.height = 128; { const c = cv.getContext('2d'); for (let n = 0; n < 9; n++) { const x = 8 + n * 6 + (n % 3) * 2, l = 50 + ((n * 37) % 70), gr = c.createLinearGradient(0, 0, 0, l); gr.addColorStop(0, 'rgba(120,165,158,.3)'); gr.addColorStop(1, 'rgba(120,165,158,0)'); c.fillStyle = gr; c.fillRect(x, 0, 2 + (n % 2), l); } }
+      const tx = new THREE.CanvasTexture(cv); tx.wrapT = THREE.RepeatWrapping;
+      const reguero = k.pon(new THREE.PlaneGeometry(0.42, 1.5), new THREE.MeshBasicMaterial({ map: tx, transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide }), 0, y0 - 0.76, lado * 0.155);
+      const charco = k.pon(new THREE.CircleGeometry(0.55, 22), new THREE.MeshBasicMaterial({ color: 0x16302c, transparent: true, opacity: 0.6, depthWrite: false }), 0, 0.02, dentro * 0.7); charco.rotation.x = -Math.PI / 2;
+      const ondas = [0, 1, 2].map(() => { const o = k.pon(new THREE.RingGeometry(0.955, 1, 32), new THREE.MeshBasicMaterial({ color: 0x8fc0b6, transparent: true, opacity: 0, depthWrite: false }), 0, 0.025, dentro * 0.72); o.rotation.x = -Math.PI / 2; return o; });
+      g.userData.animar = (t, pr) => { const s = 1 - pr * 0.75; uni.uT.value = t; uni.uS.value = s; uni.uTam.value = (globalThis.innerHeight || 800) * 0.0115;
+        reguero.material.opacity = 0.5 * s; tx.offset.y = (t * 0.6) % 1; charco.scale.setScalar(0.75 + 0.25 * s);
+        ondas.forEach((o, n) => { const f = (t * 0.9 + n / 3) % 1; o.scale.setScalar(0.08 + 0.5 * f); o.position.z = dentro * 0.72 * s; o.material.opacity = 0.16 * (1 - f) * s; }); };
+    } else {
     const agua = () => new THREE.MeshBasicMaterial({ color: TENSION ? 0x5f8d86 : 0xa8dcf2, transparent: true, opacity: 0.55, depthWrite: false });
     for (let n = 0; n < 4; n++) { const c = k.pon(new THREE.CylinderGeometry(0.02 + n * 0.012, 0.035 + n * 0.02, 0.5, 8, 1, true), agua(), 0, 0, 0); partes.push(c); }
     const gotas = []; for (let n = 0; n < 10; n++) gotas.push(k.pon(new THREE.SphereGeometry(0.025, 6, 5), agua(), 0, 0, 0));
@@ -682,6 +713,7 @@ export function averiaVista(tipo, lado) {
       gotas.forEach((d, n) => { const f = (t * 1.3 + n / 10) % 1, a = n * 2.4; d.position.set(Math.cos(a) * f * 0.35, 0.05 + Math.sin(f * Math.PI) * 0.22, dentro * 0.78 * s + Math.sin(a) * f * 0.3); d.visible = s > 0.3; });
       charco.scale.setScalar(0.7 + 0.3 * s + Math.sin(t * 5) * 0.04);
     };
+    }
   }
   const c = placa(tipo === 'fuego' ? '¡FUEGO!  extintor + E' : '¡VÍA DE AGUA!  parche + E', 1.2, 0.2, { color: '#fff', fondo: '#5a0f0a' }); c.position.set(0, tipo === 'fuego' ? 1.25 : 2.0, lado * 0.1); c.rotation.y = lado < 0 ? 0 : Math.PI; g.add(c);
   return g;

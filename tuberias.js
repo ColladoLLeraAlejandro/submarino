@@ -14,7 +14,7 @@ const YS = YB + 0.78;   // por el techo de la sentina, a la altura de quien va a
 export const RECORRIDO = {
   roja: [[0.3, -1.4, 1.38], [8.75, -1.4, 1.38], [8.75, -1.4, -0.3], [8.75, YS, -0.3], [16.25, YS, -0.3], [16.25, -0.42, -1.35], [21.7, -0.42, -1.35]],
   azul: [[5.8, 1.95, 1.32], [0.45, 1.95, 1.32], [0.45, -1.3, 1.32], [0.45, -1.3, -1.38], [8.65, -1.3, -1.38], [8.65, YS - 0.13, -0.36], [13.4, YS - 0.13, -0.36]],
-  amarilla: [[11.2, YT + 1.9, -0.86], [11.2, 1.95, -0.86], [11.2, 1.95, -1.32], [21.7, 1.95, -1.32]],
+  amarilla: [[11.2, YT + 1.9, -0.86], [11.2, 2.3, -0.86], [11.2, 2.3, -1.32], [21.7, 2.3, -1.32]],
 };
 // punto de la tubería más cercano a x en el nivel n (para colgar el reventón y el volante encima)
 function puntoEn(c, x, n) {

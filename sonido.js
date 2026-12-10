@@ -211,6 +211,7 @@ function tension(e, yo, extra) {
   if (t > reloj.gemido) { reloj.gemido = t + azar(35, 80); if (fuera || peri) gemido(azar(0.1, 0.2), azar(-0.8, 0.8)); }
   // pasos: uno cada 0,62 m andados
   const px = fuera ? yo.fx : yo.x, pz = fuera ? yo.fz : (yo.z || 0);
+  if (yo.sube && !fuera) { const pel = Math.floor((yo.sube.t || 0) / 0.5); if (pel !== reloj.pel) { reloj.pel = pel; pisada('chapa', 0.13); } } else reloj.pel = -1;   // un golpe de bota por peldaño
   if (reloj.px != null && reloj.fuera === fuera && !yo.sube && !peri) { const d = Math.hypot(px - reloj.px, pz - reloj.pz); if (d < 1.5) { reloj.paso += d; if (reloj.paso > 0.62) { reloj.paso = 0; pisada(fuera ? 'arena' : extra.mojado ? 'agua' : 'chapa', fuera ? 0.16 : extra.mojado ? 0.13 : 0.11); } } }
   reloj.px = px; reloj.pz = pz; reloj.fuera = fuera;
   // el corazón: con la criatura encima, o fuera con poco aire

@@ -170,13 +170,35 @@ export function crearEscena(contenedor) {
   }
   // TORRETA: periscopio, bocina, antena (adorno); el lanzabengalas lo pone trucos.js
   {
+    let cabezaPeri = null;
+    if (TENSION) {   // (10-12, tarde) periscopio con cuerpo: tubo de acero con aros de latón, cabeza con ocular de goma y dos manillas
+      const acero = gris(0.62, { metalness: 0.85, roughness: 0.32 }), laton = gris(1, { color: 0x9a7436, metalness: 0.8, roughness: 0.38 }), pintado = gris(1, { color: 0x46584f, metalness: 0.45, roughness: 0.6 }), goma = gris(0.05, { roughness: 0.95, metalness: 0 });
+      const X = 10.75, Zp = -0.1, yc = YT + 1.55;
+      cil(0.07, TA, acero, X, YT + TA / 2, Zp, escena, 20);
+      cil(0.17, 0.07, pintado, X, YT + 0.035, Zp, escena, 20); cil(0.1, 0.05, laton, X, YT + 0.09, Zp, escena, 20);          // pozo del suelo
+      cil(0.16, 0.12, pintado, X, YT + TA - 0.06, Zp, escena, 20); cil(0.1, 0.04, laton, X, YT + TA - 0.14, Zp, escena, 20);   // prensa del techo
+      for (const y of [0.62, 1.05]) cil(0.082, 0.035, laton, X, YT + y, Zp, escena, 20);
+      for (const sz of [-1, 1]) cil(0.007, TA, gris(0.2, { metalness: 0.6 }), X + 0.11, YT + TA / 2, Zp + sz * 0.05, escena, 6);   // cables de izar
+      cabezaPeri = cil(0.125, 0.36, pintado, X, yc, Zp, escena, 20);
+      for (const sy of [-1, 1]) cil(0.135, 0.03, laton, X, yc + sy * 0.18, Zp, escena, 20);
+      caja(0.16, 0.15, 0.17, pintado, X - 0.14, yc + 0.03, Zp);                                                             // caja del ocular
+      cil(0.06, 0.09, goma, X - 0.26, yc + 0.03, Zp, escena, 18).rotation.z = Math.PI / 2;
+      { const l = new THREE.Mesh(new THREE.CircleGeometry(0.03, 18), new THREE.MeshBasicMaterial({ color: 0x163f40 })); l.position.set(X - 0.306, yc + 0.03, Zp); l.rotation.y = -Math.PI / 2; l.userData.miedo = 'no'; escena.add(l); }
+      cil(0.028, 0.05, laton, X - 0.14, yc + 0.13, Zp).rotation.y = 0;                                                       // rueda de enfoque
+      for (const sz of [-1, 1]) {
+        caja(0.06, 0.06, 0.05, acero, X, yc - 0.12, Zp + sz * 0.14);
+        const br = cil(0.017, 0.2, acero, X, yc - 0.14, Zp + sz * 0.25); br.rotation.x = Math.PI / 2 + sz * 0.12;
+        const ag = cil(0.03, 0.15, goma, X, yc - 0.16, Zp + sz * 0.4, escena, 12); ag.rotation.x = Math.PI / 2 + sz * 0.12;
+      }
+    } else {
     cil(0.08, TA, gris(0.6, { metalness: 0.7 }), 10.75, YT + TA / 2, -0.1);
     caja(0.24, 0.2, 0.28, G.viga, 10.75, YT + 1.6, -0.1); cil(0.05, 0.1, gris(0.08), 10.62, YT + 1.62, -0.1).rotation.z = Math.PI / 2;
     for (const s of [-1, 1]) cil(0.025, 0.34, G.claro, 10.75, YT + 1.5, -0.1 + s * 0.24).rotation.x = Math.PI / 2;
+    }
     pegar(placa('PERISCOPIO', 0.6, 0.14), 10.75, YT + 1.95, -0.25, BAB);
     pegar(nota(['Periscopio: clic o E para mirar', 'fuera. Se sale andando (W)'], 0.5, 0.18), 10.75, YT + 1.25, -0.25, BAB);
     { const h = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.6, 0.6), new THREE.MeshBasicMaterial({ visible: false })); h.position.set(10.75, YT + 1.55, -0.1); escena.add(h);
-      h.userData = { id: 'periscopio', zona: 'TORRETA', cerca: 10.75, accion: { t: 'periscopio' }, rotulo: 'PERISCOPIO: clic o E para mirar fuera (W para dejarlo)' }; inter.push(h); }
+      h.userData = { id: 'periscopio', zona: 'TORRETA', cerca: 10.75, accion: { t: 'periscopio' }, rotulo: 'PERISCOPIO: clic o E para mirar fuera (W para dejarlo)' }; if (cabezaPeri) h.userData.haloDe = cabezaPeri; inter.push(h); }
     const bo = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.35, 14, 1, true), G.ambar); bo.position.set(9.85, YT + 1.8, -0.7); bo.rotation.z = Math.PI / 2; escena.add(bo);
     if (!CARTELES_NUEVOS) pegar(placa('BOCINA (adorno)', 0.6, 0.12), 9.66, YT + 2.0, -0.55, A_PROA - Math.PI);
     if (!CARTELES_NUEVOS) pegar(placa('ANTENA DE LA RADIO ↑', 0.7, 0.12), 11.95, YT + 1.9, -0.55, A_POPA);
@@ -347,7 +369,7 @@ export function crearEscena(contenedor) {
       if (m !== apuntado) {
         quitaHalo(); apuntado = m;
         if (m && !m.userData.puesto && !m.userData.paso && !m.userData.sinHalo) { haloM
- = new THREE.Mesh(m.geometry, halo); haloM.scale.setScalar(1.14); haloM.raycast = () => {}; m.add(haloM); }
+ = new THREE.Mesh((m.userData.haloDe || m).geometry, halo); haloM.scale.setScalar(m.userData.haloDe ? 1.08 : 1.14); haloM.raycast = () => {}; (m.userData.haloDe || m).add(haloM); }
       }
       return m ? m.userData : null;
     },
@@ -438,7 +460,11 @@ export function crearEscena(contenedor) {
       const n = yo.n ?? 0, quiero = yo.sube ? OJO.pie : OJO[posturaEn(yo.x, n)];
       ojo += (quiero - ojo) * 0.15;
       const balanceo = Math.sin(t * 0.7) * 0.01 + e.sub.vx * 0.004;
-      cam.position.set(yo.x + (Math.random() - 0.5) * temblor, SUELO_Y[n] + (yo.dy || 0) + ojo + (Math.random() - 0.5) * temblor, yo.z);
+      // (10-12, tarde) en la escala se sube a tirones, peldaño a peldaño, con el cuerpo yendo de un lado a otro; antes era un ascensor
+      let dyCam = yo.dy || 0, ladoCam = 0;
+      if (TENSION && yo.sube) { const pp = PASOS.find((q) => q.id === yo.sube.id), D = SUELO_Y[yo.sube.a] - SUELO_Y[yo.sube.de], f = Math.min(1, yo.sube.t / pp.dur), N = Math.max(3, Math.round(Math.abs(D) / 0.5)), u = f * N, i = Math.floor(u), fr = u - i, k = Math.max(0, (fr - 0.22) / 0.78), tiron = k * k * (3 - 2 * k);
+        dyCam = D * Math.min(1, (i + tiron) / N); ladoCam = Math.sin(u * Math.PI) * 0.03 * Math.min(1, f * 6, (1 - f) * 6); }
+      cam.position.set(yo.x + (Math.random() - 0.5) * temblor, SUELO_Y[n] + dyCam + ojo + (Math.random() - 0.5) * temblor - Math.abs(ladoCam) * 0.4, yo.z + ladoCam);
       cam.rotation.order = 'YXZ';
       cam.rotation.y = -yo.rot - Math.PI / 2; cam.rotation.x = yo.mira || 0; cam.rotation.z = balanceo;
       // con la cabeza bajo el agua: niebla azul y cerrada
