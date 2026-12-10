@@ -11,6 +11,7 @@ import { pedirMicro, estadoMicro, vozAhora, fingirVoz, flujoMicro, silenciar, si
 import * as llamada from './llamada.js';
 import * as THREE from 'three';
 import * as mando from './mando.js';
+import { crearTutorial, pintarPanel } from './tutorial.js';
 
 const $app = document.getElementById('app');
 const params = new URLSearchParams(location.search);
@@ -30,6 +31,7 @@ try { miId = sessionStorage.getItem('submarino-id') || ''; } catch {}
 if (!miId) { miId = Math.random().toString(36).slice(2, 10); try { sessionStorage.setItem('submarino-id', miId); } catch {} }
 
 let p = null, miAsiento = -1, anfitrion = null, codigo = '', pantalla = 'inicio';
+let tuto = null;   // el tutorial en solitario (solo si se entra por su botón; la partida normal no lo usa)
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 function aviso(texto, ms = 2500) {
   const a = document.getElementById('aviso'); a.innerHTML = mando.ayuda(texto, mando.enModoMando()); a.classList.remove('oculto');
@@ -72,17 +74,31 @@ function crearSala() {
     history.replaceState(null, '', '?sala=' + codigo + (BOT ? '&bot=' + BOT : '') + (PRISA > 1 ? '&prisa=' + PRISA : ''));
     repartir();
   });
+  bucleAnfitrion();
+}
+function bucleAnfitrion() {
   let antes = performance.now();
   setInterval(() => {
     const ahora = performance.now(), dt = Math.min(0.5, (ahora - antes) / 1000); antes = ahora;
     if (p.fase === 'jugando') {
       const sub = Math.ceil(PRISA);
       for (let k = 0; k < sub && !p.e.fin; k++) paso(p.e, (dt * PRISA) / sub);
+      if (tuto && yo) tuto.tick(p.e, { yo, j: p.e.jugadores[0], apuntado });
       if (p.e.fin) p.fase = 'fin';
     }
     p.jugadores[0].visto = Date.now();
     if (Date.now() - anfitrion.ultimaPub > 180) repartir();
   }, 60);
+}
+// Tutorial en solitario: una inmersión de uno, sin red ni micro, con las reglas de siempre; tutorial.js prepara cada paso
+function empezarTutorial() {
+  const el = document.getElementById('nombre'); nombre = (el?.value.trim() || nombre || 'Marinero').slice(0, 14);
+  codigo = 'SOLO';
+  p = { codigo, jugadores: [{ id: miId, nombre, visto: Date.now(), tripulante: tripulanteValido(miTripulante, IDS, 0) }], fase: 'sala', e: null, inmersion: 0 };
+  anfitrion = { cambiado: true, ultimaPub: 0 }; miAsiento = 0;
+  tuto = crearTutorial();
+  p.inmersion++; p.e = crearPartida((Math.random() * 2 ** 31) | 0, [nombre], null); tuto.empezar(p.e); p.fase = 'jugando';
+  bucleAnfitrion(); repartir();
 }
 function recibirEnAnfitrion(m) {
   if (m.t === 'voz') return oirVoz(m);
@@ -282,10 +298,12 @@ function pintarInicio() {
         <input id="codigo" placeholder="CÓDIGO" maxlength="4" size="7" value="${esc(sala)}" style="text-transform:uppercase;letter-spacing:4px">
         <button class="${sala ? 'grande' : ''}" id="entrar">Entrar en la sala</button>
       </div>
+      ${sala ? '' : '<div class="fila" style="margin-top:14px"><button id="tutorial-solo">Aprender a jugar (solo)</button><span class="suave">Un tutorial paso a paso por todo el barco. No hace falta nadie más.</span></div>'}
       ${mando.tecladoHTML()}
     </div>`;
   mando.enganchaTeclado($app);
   document.getElementById('crear')?.addEventListener('click', () => crearSala());
+  document.getElementById('tutorial-solo')?.addEventListener('click', () => empezarTutorial());
   document.getElementById('entrar').addEventListener('click', () => entrar(document.getElementById('codigo').value));
 }
 function guardarNombre() {
@@ -364,8 +382,15 @@ function montarJuego() {
     <div id="mensajes"></div>
     <div id="pista"></div>
     <div id="mira" class="oculto"></div><div id="ayuda"></div>
-    <div id="fin" class="oculto"></div>`;
+    <div id="fin" class="oculto"></div><div id="tutorial" class="oculto"></div>`;
   escena = crearEscena(document.getElementById('vista'));
+  if (tuto) {
+    const $t = document.getElementById('tutorial'); $t.classList.remove('oculto');
+    $t.addEventListener('click', (ev) => {
+      if (ev.target.id === 'tuto-saltar') { tuto.saltar(p.e); repartir(); ev.target.blur(); }
+      if (ev.target.id === 'tuto-salir') { location.href = location.pathname; }
+    });
+  }
   pintarControlesVoz();
   document.getElementById('sonido').onclick = (ev) => { ev.target.textContent = alternarSonido() ? 'Sonido: sí' : 'Sonido: no'; ev.target.blur(); };
   // mirar arrastrando con el ratón
@@ -412,6 +437,7 @@ function montarJuego() {
       ultimoGiro = ahora; const a = typeof apuntado.accion === 'function' ? apuntado.accion(e) : apuntado.accion; if (a.t !== 'nada') enviar(a);
     }
     pintarHud(e);
+    if (tuto) pintarPanel(document.getElementById('tutorial'), tuto, e, { yo, j: e.jugadores[miAsiento], apuntado }, (t) => mando.ayuda(t, mando.enModoMando()));
     actualizarSonido(e, yo, { suelo: SUELO_Y[yo.n ?? 0], mojado: e.agua > 0.5 && nivelAgua(e.agua) > SUELO_Y[yo.n ?? 0] + 0.03, sumergido: !yo.fuera && bajoAgua({ x: yo.x, n: yo.n, sube: yo.sube }, e.agua) });
     requestAnimationFrame(fotograma);
   };
@@ -578,8 +604,7 @@ function usarE(pulsada) {
   if (pulsada && apuntado?.cerca != null && Math.abs(yo.x - apuntado.cerca) < 1.5) return accionar(); // E sobre un objeto nuevo = clic
   if (pulsada && apuntado?.paso) return accionar();
   { const pc = pulsada && pasoCercano(); if (pc) return pc.no ? aviso('Por el hueco de la litera no se sube') : tomarPaso(pc.pp, pc.baja); }
-  if (pulsada) for (const x of Object.values(ESTANTES)) if (yo.n === 0 && Math.abs(yo.x - x) < 1.6) return enviar({ t: j.lleva ? 'dejar' : 'coger' });
-  if (pulsada) for (const [h, x] of Object.entries(ALMACEN)) if (yo.n === NIVEL[h] && Math.abs(yo.x - x) < 0.6) return enviar({ t: j.lleva ? 'dejar' : 'coger', h });
+  // (12-12) estantes, taquilla y caja de señuelos ya no se cogen por estar cerca: hay que mirarlos (son piezas que se apuntan)
   const pc = pulsada && pasoCercano(); if (pc) return pc.no ? aviso('Por el hueco de la litera no se sube') : tomarPaso(pc.pp, pc.baja);
 }
 
@@ -612,7 +637,6 @@ function pintarHud(e) {
   const $m = document.getElementById('mensajes');
   if ($m.dataset.clave !== clave) { $m.dataset.clave = clave; $m.innerHTML = msgs.map((m) => `<div class="msg ${m.tipo}">${esc(m.txt)}</div>`).join(''); }
   // pista de qué hacer aquí
-  const cerca = yo.n === 0 && Object.entries(ESTANTES).find(([, x]) => Math.abs(yo.x - x) < 1.6);
   const av = e.averias.find((a) => (a.n ?? 0) === yo.n && Math.abs(a.x - yo.x) < 1.8);
   let pista = '';
   const ahogo = bajoAgua({ x: yo.x, n: yo.n, sube: yo.sube }, e.agua);
@@ -636,7 +660,6 @@ function pintarHud(e) {
   else if (av) pista = j.lleva === herramientaDe(av)
  ? 'Mantén E para arreglarlo' : (av.tipo === 'agua' ? 'Necesitas un PARCHE (están en TIMÓN)' : 'Necesitas el EXTINTOR (está en MÁQUINAS)');
 
-  else if (cerca && !apuntado && Math.abs(yo.x - cerca[1]) < 0.9) pista = j.lleva === cerca[0] ? `E: dejar ${cerca[0]}` : `E: coger ${cerca[0] === 'parche' ? 'un PARCHE' : 'el EXTINTOR'}`;
   const sobre = !pista && apuntado ? (typeof apuntado.rotulo === 'function' ? apuntado.rotulo(e) : apuntado.rotulo) : '';
   const $p = document.getElementById('pista'); ponerAyuda($p, pista || sobre); $p.classList.toggle('oculto', !(pista || sobre)); $p.classList.toggle('abajo', !!sobre);
   // fin
@@ -795,4 +818,4 @@ window.__mando = mando;   // para las pruebas
 // ---------- arranque ----------
 pintar();
 requestAnimationFrame(tickMando);
-window.__sub = () => ({ p, yo, miAsiento, escena });
+window.__sub = () => ({ p, yo, miAsiento, escena, apuntado, tuto });

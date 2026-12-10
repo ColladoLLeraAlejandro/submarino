@@ -190,3 +190,13 @@ body.mando button:focus, body.mando input:focus, body.mando [data-mando]:focus {
 #panel-mando .reparto td:first-child { white-space: nowrap; font-weight: 700; }
 #panel-mando .grande-mando { font-size: 28px; text-align: center; }
 #panel-mando .grande-mando .rombo { color: #ffd24a; }
+/* tutorial en solitario (10-12): panel oscuro arriba a la derecha, debajo de la barra */
+#tutorial { position: fixed; top: 64px; right: 14px; width: min(360px, calc(100vw - 28px)); background: #141a17f0; border: 2px solid #2c3b31; border-radius: 8px; padding: 10px 14px; z-index: 6; color: #e8dfc4; font-size: 15px; }
+#tutorial h3 { margin: 2px 0 6px; color: var(--amarillo); font-size: 19px; letter-spacing: 1px; }
+#tutorial p { margin: 6px 0; }
+#tutorial .tuto-paso { font-size: 12px; font-weight: 800; letter-spacing: 1px; color: var(--suave); }
+#tutorial .tuto-lista { margin: 4px 0; padding-left: 4px; list-style: none; }
+#tutorial .fila { gap: 8px; margin-top: 8px; }
+#tutorial button { font-size: 13px; padding: 5px 10px; }
+#tutorial .tuto-esc { font-size: 12px; margin-bottom: 0; }
+body.fuera #tutorial, body.peri #tutorial { opacity: .85; }

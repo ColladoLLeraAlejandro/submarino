@@ -251,7 +251,21 @@ export function crearEscena(contenedor) {
 
   // ================= puestos con arte, estantes y objetos de la tanda 1 =================
   const estantes = {};
-  for (const [h, x] of Object.entries(ESTANTES)) { const { grupo, pieza } = estante(h); grupo.position.set(x, 0, Z); escena.add(grupo); estantes[h] = pieza; }
+  for (const [h, x] of Object.entries(ESTANTES)) {
+    const { grupo, pieza } = estante(h); grupo.position.set(x, 0, Z); escena.add(grupo); estantes[h] = pieza;
+    // (12-12) el estante se apunta entero (una caja invisible): solo se coge o se deja mirándolo, no por estar cerca
+    const hueco = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.45, 0.42), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
+    hueco.position.set(0, 0.75, -0.2); grupo.add(hueco);
+    const nombre = h === 'parche' ? 'un PARCHE' : 'el EXTINTOR';
+    hueco.userData = { id: 'estante-' + h, zona: zonaDe(x, 0).id, cerca: x,
+      accion: (e) => ({ t: e.jugadores[miAs]?.lleva === h ? 'dejar' : 'coger' }),
+      rotulo: (e) => { const ll = e.jugadores[miAs]?.lleva;
+        if (ll === h) return h === 'parche' ? 'Clic o E: dejar el PARCHE en su estante' : 'Clic o E: dejar el EXTINTOR en su estante';
+        if (ll) return 'Llevas las manos ocupadas: deja antes lo que llevas';
+        if (h === 'extintor' && e.jugadores.some((o) => o.lleva === 'extintor')) return 'El EXTINTOR lo lleva otro';
+        return h === 'parche' ? 'Clic o E: coger un PARCHE (tapa una vía de agua)' : 'Clic o E: coger el EXTINTOR (apaga un fuego)'; } };
+    inter.push(hueco);
+  }
   escena.add(cam);
   if (globalThis.__foco) { const f = new THREE.PointLight(0xfff2dc, globalThis.__foco, 7, 1.3); cam.add(f); }   // (pruebas: una linterna en la frente para fotografiar los objetos)
   const enMano = { parche: herramienta('parche'), extintor: herramienta('extintor') };
