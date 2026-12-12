@@ -35,9 +35,17 @@ const RUIDO_MANIVELA = 16;
 export const TUBOS = {
   roja: { nombre: 'ROJA', uso: 'achique', valvula: { x: 7.7, n: 1 }, corta: 'la BOMBA no chupa', revienta: [{ x: 10.4, n: 1 }, { x: 19.6, n: 1 }] },
   azul: { nombre: 'AZUL', uso: 'lastre', valvula: { x: 12.5, n: 1 }, corta: 'no se puede subir ni bajar', revienta: [{ x: 3.4, n: 1 }, { x: 3.0, n: 0 }] },
-  amarilla: { nombre: 'AMARILLA', uso: 'refrigeración', valvula: { x: 11.2, n: 2 }, corta: 'el motor va a media potencia', revienta: [{ x: 19.9, n: 0 }, { x: 13.3, n: 0 }] },
+  amarilla: { nombre: 'AMARILLA', uso: 'refrigeración', valvula: { x: 11.2, n: 2 }, corta: 'el motor va a media potencia', revienta: [{ x: 17.6, n: 0 }, { x: 13.3, n: 0 }] },
 };
 export const COLORES = Object.keys(TUBOS);
+// además del color, cada válvula tiene su FORMA (para quien no distingue bien los colores, y a oscuras)
+export const FORMA = { roja: { signo: '●', nombre: 'círculo' }, azul: { signo: '■', nombre: 'cuadrado' }, amarilla: { signo: '▲', nombre: 'triángulo' } };
+// Las vías de agua del casco salen en sitios fijos: pared del casco libre, a media altura, nunca encima de un tablero o un mueble.
+// sala 0 = SONAR, 2 = MÁQUINAS (los parches están en el TIMÓN). lado: −1 babor, 1 estribor.
+export const SITIOS_AGUA = [   // (escogidos con fotos desde el pasillo: docs/buzo/fugas.mjs)
+  { sala: 0, x: 2.2, lado: 1 }, { sala: 0, x: 3.6, lado: -1 }, { sala: 0, x: 4.8, lado: -1 },
+  { sala: 2, x: 16.8, lado: -1 }, { sala: 2, x: 18.2, lado: -1 },
+];
 export const BANCO = { x: 1.0, n: 1 };   // el soldador vive en el banco de taller de la BODEGA
 export const SOLDAR = { cargas: 3, tubo: 0.04, parche: 0.06, casco: 0.03, chorro: 0.6 };   // avance por golpe de E (≈6 s, 4 s y 8 s)
 export const HONDO = 180;   // por debajo, un parche salta a los 90 s si no se suelda encima (ver ahora.md: el plan dice 300 m)
@@ -58,7 +66,8 @@ export const lugarDe = (h) => { if (h === 'soldador') return { ...BANCO }; const
 export const herramientaDe = (a) => (a.tipo === 'agua' ? 'parche' : a.tipo === 'tubo' ? 'soldador' : 'extintor');
 // ¿se ve el color de la válvula? (chapuza: dos han perdido el color)
 export const sinColor = (e, c) => e.chapuza === 'descoloridas' && (c === 'roja' || c === 'azul');
-export const dondeValvula = (e, c) => (sinColor(e, c) ? 'una de las dos válvulas sin color' : `su válvula, en la ${nombreZona(TUBOS[c].valvula.x, TUBOS[c].valvula.n)}`);
+export const dondeValvula = (e, c) => (sinColor(e, c) ? 'una de las dos válvulas sin color' : `su válvula (la del ${FORMA[c].nombre} ${FORMA[c].signo}), en la ${nombreZona(TUBOS[c].valvula.x, TUBOS[c].valvula.n)}`);
+export const nombreValvula = (e, c) => (sinColor(e, c) ? 'VÁLVULA SIN COLOR (¿roja o azul?)' : `VÁLVULA ${TUBOS[c].nombre} ${FORMA[c].signo} (${TUBOS[c].uso})`);
 export const sitio = (k) => ({ x: PUNTOS[k] ?? ALMACEN[k] ?? ESTANTES[k], n: NIVEL[k] ?? 0 });
 // ¿está el jugador cerca de x en el nivel n (y no subiendo una escala)?
 export const cercaDe = (j, x, n = 0, r = 1.6) => !!j && !j.sube && (j.n ?? 0) === n && Math.abs(j.x - x) < r;
@@ -129,6 +138,16 @@ export const sistemas = (e) => {
   return { motor: f.motor === 0 ? 0 : en.motor, sonar: f.sonar === 0 ? 0 : en.sonar, luces: f.luces === 0 ? 0 : en.luces, brazo: f.brazo === 0 ? 0 : en.brazo };
 };
 export const bombaVa = (e) => e.bomba && !e.apagado && (e.fusibles?.bomba ?? 1) === 1 && e.valvulas?.roja !== false;
+// por qué una bomba encendida no saca agua (o null si va)
+export const porQueNoBomba = (e) => (!e.bomba || bombaVa(e) ? null : e.apagado ? 'está todo APAGADO (botón grande de MÁQUINAS)'
+  : (e.fusibles?.bomba ?? 1) !== 1 ? 'ha saltado el fusible de la BOMBA (cuadro en la SENTINA)' : cerradaQuien(e, 'roja'));
+// lo que dice el botón de la BOMBA al mirarlo
+export const rotuloBomba = (e) => {
+  if (e.bomba) { const no = porQueNoBomba(e); return no ? `BOMBA encendida pero NO saca agua: ${no}. Clic o E para apagarla` : 'BOMBA DE ACHIQUE en marcha. Clic o E para apagarla'; }
+  if (e.bombaTos) return 'BOMBA: ha tosido y no ha arrancado. Dale otra vez (clic o E)';
+  if (fichasUsadas(e) >= FICHAS) return `BOMBA: no queda energía (${FICHAS} de ${FICHAS}). Quita una luz con − (arriba) y pulsa aquí`;
+  return 'BOMBA DE ACHIQUE: clic o E para encenderla (saca agua, gasta 1 luz de energía, hace ruido)';
+};
 export const msgUna = (e, txt, tipo = 'info', cada = 6) => { const m = e.mensajes.findLast?.((v) => v.txt === txt) ?? [...e.mensajes].reverse().find((v) => v.txt === txt); if (m && e.t - m.t < cada) return; msg(e, txt, tipo); };
 export const cerradaQuien = (e, c) => `¿Quién ha dejado cerrada la ${sinColor(e, c) ? 'válvula sin color' : TUBOS[c].nombre}?`;
 export const posado = (e) => !!e.mando.posar && e.sub.y + 2.4 >= fondo(e.sub.x, e.sem);
@@ -291,9 +310,14 @@ function nuevaAveria(e, forzar, enSala) {
   // sale en una sala distinta de la de su herramienta: alguien tiene que levantarse
   const sala = enSala ?? (tipo === 'agua' ? (r() < 0.5 ? 0 : 2) : (r() < 0.5 ? 0 : 1));
   // sala 3 = la SENTINA, junto al cuadro (la chispa de la cuchara)
-  const n = sala === 3 ? 1 : 0, x = sala === 3 ? PUNTOS.cuadro + 0.6 : BASE[sala] + 1 + r() * 4;
-  if (tipo === 'agua' && sala !== 3 && e.parches.some((p) => (p.n ?? 0) === n && Math.abs(p.x - x) < 0.8)) return;   // no encima de un parche
-  e.averias.push({ id: e.nAveria, tipo, sala, x, n, lado: sala === 3 ? 1 : r() < 0.5 ? -1 : 1, progreso: 0 });
+  const n = sala === 3 ? 1 : 0;
+  let x = sala === 3 ? PUNTOS.cuadro + 0.6 : BASE[sala] + 1 + r() * 4, lado = sala === 3 ? 1 : r() < 0.5 ? -1 : 1;
+  if (tipo === 'agua' && sala !== 3) {   // la vía de agua, en uno de sus sitios fijos de la pared libre (antes, al azar: salía encima de los tableros)
+    const libres = SITIOS_AGUA.filter((s) => s.sala === sala && !e.averias.some((a) => a.tipo === 'agua' && Math.abs(a.x - s.x) < 0.8) && !e.parches.some((p) => (p.n ?? 0) === n && Math.abs(p.x - s.x) < 0.8));
+    if (!libres.length) return;   // no encima de otra ni de un parche
+    ({ x, lado } = libres[Math.floor(r() * libres.length)]);
+  }
+  e.averias.push({ id: e.nAveria, tipo, sala, x, n, lado, progreso: 0 });
   const donde = nombreZona(x, n);
   msg(e, tipo === 'agua' ? `¡Vía de agua en ${donde}! (parches en TIMÓN)` : `¡Fuego en ${donde}! (extintor en MÁQUINAS)`, 'alarma');
 }
@@ -474,7 +498,9 @@ export function aplicar(e, i, a) {
       e.energia[k] = nuevo; return true;
     }
     case 'bomba':
-      { const v = a.v ?? !e.bomba; if (v && !e.bomba && fichasUsadas(e) >= FICHAS) return false;
+      { const v = a.v ?? !e.bomba;
+        // sin una luz libre no arranca, pero lo dice y dice qué hacer (antes no pasaba nada y nadie sabía por qué)
+        if (v && !e.bomba && fichasUsadas(e) >= FICHAS) { msgUna(e, `La BOMBA no arranca: no queda energía (${FICHAS} de ${FICHAS} luces en uso). Quita una luz con − a otra cosa y vuelve a pulsarla`, 'mal', 4); return false; }
         if (v && !e.bomba && e.chapuza === 'bomba-golpe' && !e.bombaTos) { e.bombaTos = true; e.pico += 5; msg(e, 'La bomba tose y no arranca… dale otro golpe', 'info'); return true; }
         if (v) e.bombaTos = false;
         if (v && !e.bomba && e.valvulas.roja === false) msgUna(e, `La bomba ruge pero no chupa. ${cerradaQuien(e, 'roja')}`, 'alarma', 8);

@@ -3,12 +3,14 @@
 // Cada pieza pulsable lleva en userData: id, accion (o función del estado), rotulo, cerca (x) y zona; las de soldar, mantener.
 import * as THREE from 'three';
 import { placa, nota } from './arte.js';
-import { TUBOS, COLORES, BANCO, SOLDAR, SALTA, PUERTA_X, sinColor } from './logica.js';
+import { TUBOS, COLORES, BANCO, SOLDAR, SALTA, PUERTA_X, sinColor, FORMA, nombreValvula } from './logica.js';
 import { SUELO_Y, zonaDe } from './barco.js';
 import { vestir, soldadorNuevo } from './objetos.js';
 import { TENSION } from './tension.js';
 const YB = SUELO_Y[1], YT = SUELO_Y[2];
 const COLOR = { roja: 0xb8382c, azul: 0x2f62b8, amarilla: 0xd8b02a };
+// además del color, cada válvula tiene su FORMA (FORMA, en logica.js): ROJA círculo, AZUL cuadrado, AMARILLA triángulo
+const formaGeo = (c, r) => (c === 'roja' ? new THREE.CircleGeometry(r, 24) : c === 'azul' ? new THREE.PlaneGeometry(r * 1.7, r * 1.7) : new THREE.CircleGeometry(r * 1.15, 3));
 const gris = (v, extra = {}) => new THREE.MeshStandardMaterial({ color: new THREE.Color(v, v, v), roughness: 0.7, metalness: 0.35, ...extra });
 
 // Recorrido de cada tubería: lista de puntos (x, y, z) por los que pasa. Y dónde revienta y dónde tiene la válvula.
@@ -31,6 +33,39 @@ function puntoEn(c, x, n) {
   }
   if (!mejor && n === 2) mejor = [x, YT + 1.3, pts[0][2]];   // en la torreta, el tramo vertical
   return mejor;
+}
+
+// El chorro de una tubería reventada: gotas que salen a presión de la junta hacia el pasillo, caen con su peso, salpican
+// en el suelo y dejan bruma. Puntos que se ven igual de cerca que de lejos (antes: una pila de conos blancos).
+// h: altura de la tubería sobre el suelo; lado: pared en la que está (el chorro va hacia el otro lado).
+function fugaVista(h, lado) {
+  const JET = 900, SALP = 140, BRUMA = 40, N = JET + SALP + BRUMA, sem = new Float32Array(N), cla = new Float32Array(N);
+  for (let i = 0; i < N; i++) { sem[i] = (i + Math.random() * 0.8) / N; cla[i] = i < JET ? 0 : i < JET + SALP ? 1 : 2; }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3)); geo.setAttribute('aS', new THREE.BufferAttribute(sem, 1)); geo.setAttribute('aK', new THREE.BufferAttribute(cla, 1));
+  const uni = { uT: { value: 0 }, uF: { value: 1 }, uL: { value: lado }, uH: { value: h } };
+  const pts = new THREE.Points(geo, new THREE.ShaderMaterial({ uniforms: uni, transparent: true, depthWrite: false, vertexShader: `
+    attribute float aS; attribute float aK; uniform float uT, uF, uL, uH; varying float vA;
+    float h(float x) { return fract(sin(x * 127.1) * 43758.5453); }
+    void main() { float r1 = h(aS * 7.0 + 1.0), r2 = h(aS * 13.0 + 2.0), r3 = h(aS * 29.0 + 3.0), d = -uL, tam = 1.0; vec3 p;
+      // dónde cae el chorro medio (para la salpicadura): sale con 0,15 m/s hacia abajo y 1,3 m/s hacia el pasillo
+      float tc = (-0.15 + sqrt(0.0225 + 19.6 * uH)) / 9.8, zc = d * 1.3 * tc;
+      if (aK < 0.5) { float T = 0.9, v = fract(uT / T * (0.8 + 0.4 * r3) + aS * 37.0), tt = v * T;
+        vec3 v0 = vec3((r2 - 0.5) * 0.5, -0.15 + (r3 - 0.5) * 0.7, d * (0.9 + 0.8 * r1)) * (0.6 + 0.4 * uF);
+        p = v0 * tt + vec3(0.0, -4.9 * tt * tt, 0.0); p.z += d * 0.05;
+        vA = 0.65 * smoothstep(0.0, 0.03, v) * step(-uH, p.y); tam = 0.5 + 0.9 * v; }
+      else if (aK < 1.5) { float v = fract(uT * (1.4 + r3) + aS * 53.0), a = r1 * 6.283, rr = (0.08 + 0.4 * r2) * v;
+        p = vec3(cos(a) * rr, -uH + 0.02 + sin(v * 3.1416) * (0.05 + 0.2 * r3), zc + sin(a) * rr * 0.7); vA = 0.45 * (1.0 - v); tam = 0.6; }
+      else { float v = fract(uT * 0.3 * (0.6 + r3) + aS * 71.0);
+        p = vec3((r2 - 0.5) * 0.6, -0.2 - v * 0.5 * uH, d * (0.2 + 0.5 * r1)); vA = 0.06 * sin(v * 3.1416); tam = 10.0 + 8.0 * v; }
+      vA *= uF; vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv; gl_PointSize = clamp((aK > 1.5 ? 27.0 : 11.0) * tam / max(0.05, -mv.z), 1.5, 120.0); }`,
+    fragmentShader: `varying float vA; void main() { float d = length(gl_PointCoord - 0.5) * 2.0; if (d > 1.0) discard; gl_FragColor = vec4(0.72, 0.88, 0.95, vA * (1.0 - d * d)); }` }));
+  pts.frustumCulled = false; pts.renderOrder = 5;
+  // charco bajo el chorro
+  const charco = new THREE.Mesh(new THREE.CircleGeometry(0.55, 24), new THREE.MeshBasicMaterial({ color: 0x9cc8d8, transparent: true, opacity: 0.18, depthWrite: false }));
+  charco.rotation.x = -Math.PI / 2; const tc = (-0.15 + Math.sqrt(0.0225 + 19.6 * h)) / 9.8; charco.position.set(0, -h + 0.012, -lado * 1.3 * tc); charco.scale.set(0.8, 1.2, 1);
+  const g = new THREE.Group(); g.add(pts, charco);
+  g.userData.animar = (t, f) => { uni.uT.value = t; uni.uF.value = f; pts.visible = f > 0; charco.material.opacity = 0.18 * f + 0.06; };
+  return g;
 }
 
 export function montarTuberias(escena, inter, { miAsiento = () => 0 } = {}) {
@@ -83,16 +118,25 @@ export function montarTuberias(escena, inter, { miAsiento = () => 0 } = {}) {
       id: 'valvula-' + c, cerca: v.x, zona: zonaDe(v.x, v.n).id,
       accion: (e) => ({ t: 'valvula', c, v: !e.valvulas[c] }),
       rotulo: (e) => {
-        const nom = sinColor(e, c) ? 'VÁLVULA SIN COLOR (¿roja o azul?)' : `VÁLVULA ${TUBOS[c].nombre} (${TUBOS[c].uso})`;
+        const nom = nombreValvula(e, c);
         const rota = e.averias.some((a) => a.tipo === 'tubo' && a.color === c);
         if (e.valvulas[c]) return `${nom}: ABIERTA. Clic o E para CERRAR` + (rota ? ' — ¡su tubería está reventada!' : ` (${TUBOS[c].corta})`);
         return `${nom}: CERRADA (${TUBOS[c].corta}). Clic o E para ABRIR` + (rota ? ' — ojo: sigue reventada' : '');
       },
     });
     golpe.rotation.x = Math.PI / 2;
-    const pl = placa(`VÁLVULA ${TUBOS[c].nombre}`, 0.5, 0.09), plGris = placa('VÁLVULA ?', 0.5, 0.09, { color: '#9a9a9a' });
+    // la forma, en grande en el centro del volante (gira con él) y con borde claro para que se lea sobre el metal
+    const tapa = new THREE.Group(); tapa.position.z = -lado * 0.03; g.add(tapa); if (lado > 0) tapa.rotation.y = Math.PI;
+    pon(new THREE.Mesh(formaGeo(c, 0.1), new THREE.MeshBasicMaterial({ color: 0xece4cc })), 0, 0, 0, tapa);
+    const signo = pon(new THREE.Mesh(formaGeo(c, 0.078), new THREE.MeshBasicMaterial({ color: COLOR[c] })), 0, 0, 0.002, tapa);
+    if (c === 'amarilla') tapa.children.forEach((m) => { m.rotation.z = Math.PI / 2; });   // el triángulo, de pie
+    const pl = placa(`${FORMA[c].signo} VÁLVULA ${TUBOS[c].nombre} ${FORMA[c].signo}`, 0.62, 0.11, { color: '#' + new THREE.Color(COLOR[c]).offsetHSL(0, 0, 0.12).getHexString() }), plGris = placa('VÁLVULA ?', 0.62, 0.11, { color: '#9a9a9a' });
     const bajo = zonaDe(v.x, v.n).id === 'BODEGA';   // en la bodega el techo es bajo: la placa, debajo del volante
     for (const q of [pl, plGris]) { q.position.set(v.x, yV + (bajo ? -0.27 : 0.27), zV - lado * 0.02); q.rotation.y = lado < 0 ? 0 : Math.PI; escena.add(q); }
+    // banderín que sale de la pared, de canto a ella: se lee desde las dos puntas del pasillo (el volante, de lejos, se ve de canto)
+    const ban = new THREE.Group(); ban.position.set(v.x, yV + (bajo ? -0.34 : 0.38), zV - lado * 0.32); escena.add(ban);
+    for (const r of [Math.PI / 2, -Math.PI / 2]) { const q = placa(`${FORMA[c].signo} ${TUBOS[c].nombre}`, 0.5, 0.16, { color: '#' + new THREE.Color(COLOR[c]).offsetHSL(0, 0, 0.12).getHexString() }); q.rotation.y = r; q.position.x = r > 0 ? 0.004 : -0.004; ban.add(q); }
+    pon(new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.02, 0.32), gris(0.4)), 0, 0.09, lado * 0.16, ban);
     const no = nota([`Corta la tubería ${TUBOS[c].nombre}`, `(revienta en ${[...new Set(TUBOS[c].revienta.map((s) => zonaDe(s.x, s.n).id))].join(' o ')})`, `Cerrada: ${TUBOS[c].corta}`], 0.46, 0.24, { giro: 0.03 });
     no.position.set(v.x + (v.n === 1 && zonaDe(v.x, 1).id === 'SENTINA' ? 0.45 : 0.5), yV, zV - lado * 0.02); no.rotation.y = lado < 0 ? 0 : Math.PI; escena.add(no);
     volantes[c] = g;
@@ -101,10 +145,10 @@ export function montarTuberias(escena, inter, { miAsiento = () => 0 } = {}) {
       const cerrada = !e.valvulas[c], objetivo = cerrada ? Math.PI * 3 : 0;   // tres vueltas para cerrarla
       giro += Math.sign(objetivo - giro) * Math.min(Math.abs(objetivo - giro), dt * 12); g.rotation.z = giro;
       const sc = sinColor(e, c);
-      aro.material.color.set(sc ? 0x8a8a8a : COLOR[c]); pl.visible = !sc; plGris.visible = sc; no.visible = !sc;
+      aro.material.color.set(sc ? 0x8a8a8a : COLOR[c]); pl.visible = !sc; plGris.visible = sc; no.visible = !sc; tapa.visible = ban.visible = !sc;   // sin color, tampoco forma (es la gracia de la chapuza)
       // cerrada sin avería: el volante parpadea (alguien la tiene que abrir)
       const olvido = cerrada && !e.averias.some((a) => a.tipo === 'tubo' && a.color === c);
-      aro.material.emissive.set(olvido && Math.sin(t * 5) > 0 ? 0x603000 : 0x000000);
+      aro.material.emissive.set(olvido && Math.sin(t * 5) > 0 ? 0x603000 : sc ? 0x000000 : COLOR[c]); aro.material.emissiveIntensity = olvido ? 1 : 0.35;   // algo de luz propia: el color se ve a oscuras
     });
   }
 
@@ -134,15 +178,18 @@ export function montarTuberias(escena, inter, { miAsiento = () => 0 } = {}) {
   anim.push((e) => { enBanco.visible = !e.jugadores.some((j) => j.lleva === 'soldador'); cargas.forEach((c, n) => { c.visible = n < e.soldador.cargas; }); });
 
   // ---------- reventones: uno por sitio posible, escondidos hasta que revienta ----------
-  const agua = () => new THREE.MeshBasicMaterial({ color: 0xa8dcf2, transparent: true, opacity: 0.6, depthWrite: false });
   for (const c of COLORES) TUBOS[c].revienta.forEach((s, k) => {
     const p = puntoEn(c, s.x, s.n), g = new THREE.Group(); g.position.set(p[0], p[1], p[2]); escena.add(g);
-    const lado = p[2] < 0 ? -1 : 1, chorros = [];
-    for (let n = 0; n < 5; n++) { const ch = pon(new THREE.Mesh(new THREE.ConeGeometry(0.05 + n * 0.03, 0.5, 8, 1, true), agua()), 0, -0.25 - n * 0.22, -lado * n * 0.08, g); ch.rotation.x = Math.PI + lado * 0.3; chorros.push(ch); }
+    const lado = p[2] < 0 ? -1 : 1;
+    // la JUNTA (brida con tornillos) donde puede reventar: se ve siempre, así la fuga sale de un sitio que tiene sentido
+    const junta = new THREE.Group(); junta.position.set(p[0], p[1], p[2]); escena.add(junta);
+    const brida = pon(new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.05, 14), gris(0.3, { metalness: 0.6 })), 0, 0, 0, junta); brida.rotation.z = Math.PI / 2;
+    for (let n = 0; n < 6; n++) { const a = (n / 6) * Math.PI * 2; pon(new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.018, 0.018), gris(0.6, { metalness: 0.7 })), 0, Math.cos(a) * 0.068, Math.sin(a) * 0.068, junta); }
+    const chorro = fugaVista(p[1] - SUELO_Y[s.n] + (zonaDe(s.x, s.n).id === 'SENTINA' ? 1.1 : 0), lado); g.add(chorro);   // (la sentina tiene el suelo más bajo)
     const roto = pon(new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.02, 6, 12), gris(0.1)), 0, 0, 0, g); roto.rotation.y = Math.PI / 2;
     const cart = placa(`¡TUBERÍA ${TUBOS[c].nombre} REVENTADA!`, 0.95, 0.15, { color: '#fff', fondo: '#5a0f0a' });
     const cartGris = placa('¡TUBERÍA REVENTADA!', 0.95, 0.15, { color: '#fff', fondo: '#5a0f0a' });
-    for (const q of [cart, cartGris]) { q.position.set(0, s.n === 1 && zonaDe(s.x, 1).id === 'SENTINA' ? -0.2 : -0.35, -lado * 0.12); q.rotation.y = lado < 0 ? 0 : Math.PI; g.add(q); }
+    for (const q of [cart, cartGris]) { q.position.set(0.75, s.n === 1 && zonaDe(s.x, 1).id === 'SENTINA' ? -0.2 : -0.3, -lado * 0.1); q.rotation.y = lado < 0 ? 0 : Math.PI; g.add(q); }   // al lado del chorro, no dentro
     const golpe = registra(pon(new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.9, 0.6), invisible), 0, -0.35, -lado * 0.2, g), {
       id: `tubo-${c}-${k}`, cerca: p[0], zona: zonaDe(s.x, s.n).id, mantener: true, sinHalo: true,
 
@@ -161,7 +208,7 @@ export function montarTuberias(escena, inter, { miAsiento = () => 0 } = {}) {
       const av = e.averias.find((a) => a.tipo === 'tubo' && a.color === c && Math.abs(a.x - s.x) < 0.1), sale = av && e.valvulas[c];
       g.visible = !!av; golpe.visible = true;
       const sc = sinColor(e, c); cart.visible = !!av && !sc; cartGris.visible = !!av && sc;
-      chorros.forEach((ch, n) => { ch.visible = !!sale; ch.scale.set(1 + 0.15 * Math.sin(t * 30 + n), 1, 1); ch.material.opacity = 0.45 + 0.2 * Math.sin(t * 23 + n * 2); });
+      chorro.userData.animar(t, sale ? 1 : 0);
       roto.material.emissive?.set(av && !sale && av.progreso > 0 ? (Math.sin(t * 40) > 0 ? 0xffc060 : 0x402000) : 0x000000);
     });
   });

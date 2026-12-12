@@ -2,7 +2,7 @@
 // hechas de formas sencillas y cabezonas), sin archivos que descargar: pesa poco y va fluido con tres pestañas.
 // Paleta aprobada: metal verde apagado, óxido marrón, rojo y verde de botón, ámbar, hueso y fondo casi negro verdoso.
 import * as THREE from 'three';
-import { sistemas, fichasUsadas, FICHAS, UMBRAL, hayFuego } from './logica.js';
+import { sistemas, fichasUsadas, FICHAS, UMBRAL, hayFuego, rotuloBomba, porQueNoBomba } from './logica.js';
 import { esCartel, CARTELES_NUEVOS } from './miedo.js';
 import { vestir, rematarExtintor } from './objetos.js';
 import { TENSION } from './tension.js';
@@ -573,7 +573,8 @@ export function salaMaquinas(escena, inter, { x0 = 12, ALTO = 2.4, ANCHO = 3, ma
   for (let n = 0; n < 4; n++) kc.cil(0.03, 0.12, n === 2 ? cinta : M(0xd8d2bd, { roughness: 0.4 }), 0.865 + n * 0.09, 1.62, ZF + 0.05, con, 10);
   t.etiqueta(con, ['Fusible bueno:', 'este. Creo.'], 0.4, 0.2, 1.0, 1.28, ZF + 0.012, { giro: -0.05 });
   // en el tablero: la bomba de achique y el botón rojo grande de apagar todo, sobre franjas de peligro
-  const bBomba = t.boton(t.sop(tab, -0.98, 0, 0.02), { r: 0.085, alto: 0.06, color: 0xe6a23c, id: 'bomba', accion: { t: 'bomba' }, rotulo: (e) => `BOMBA DE ACHIQUE: ${e.bomba ? 'apagarla' : 'encenderla (saca agua, gasta 1 y hace ruido)'}` });
+  const bBomba = t.boton(t.sop(tab, -0.98, 0, 0.02), { r: 0.085, alto: 0.06, color: 0xe6a23c, id: 'bomba', accion: { t: 'bomba' }, rotulo: rotuloBomba });
+  { const pb = placa('BOMBA', 0.46, 0.15); pb.rotation.x = -Math.PI / 2; pb.position.set(-0.98, 0.013, 0.2); tab.add(pb); }   // el botón naranja, que nadie encontraba
   t.etiqueta(tab, ['BOMBA DE ACHIQUE', 'saca agua · gasta 1 de energía · RUIDO'], 0.62, 0.17, -0.55, 0.012, 0.03, { frontal: false, giro: 0.03 });
   kt.caja(0.5, 0.03, 0.44, new THREE.MeshStandardMaterial({ map: franjas(), roughness: 0.7 }), 0.62, 0.015, 0);
   const bApagar = t.boton(t.sop(tab, 0.62, 0.03, 0), { r: 0.17, alto: 0.08, color: 0xe0483c, id: 'apagar', accion: { t: 'apagar' }, rotulo: (e) => (e.apagado ? 'ENCENDER todo otra vez' : 'APAGAR TODO: silencio y oscuridad') });
@@ -608,7 +609,8 @@ export function salaMaquinas(escena, inter, { x0 = 12, ALTO = 2.4, ANCHO = 3, ma
       for (const q of SIS) { const f = filas[q]; f.et.material = matEtq[ETQ(e, q)]; f.luces.forEach((l, j) => { const on = j < e.energia[q] && !e.apagado; l.material.color.copy(on ? ambar : apag); l.scale.setScalar(on ? 1.15 : 0.8); }); }
       [[e.bateria, e.bateria < 30], [e.casco, e.casco < 45], [e.agua, e.agua > 70]].forEach(([v, malo], n) => { agujas[n][0].userData.pon(v / 100, tt); agujas[n][1].userData.pon(pc(v), malo ? mal : undefined); });
       llave.rotation.x = tt * 0.6; llave.userData.oscuro(oscuro); rRuido.userData.pon(e.ruido / 100, tt); rCald.userData.pon(e.apagado ? 0.05 : 0.45 + e.energia.motor * 0.18 + Math.sin(tt * 2) * 0.03, tt);
-      tBomba.userData.pon(e.bomba ? 'BOMBA: EN MARCHA' : 'BOMBA: apagada', e.bomba ? '#ffc45e' : undefined);
+      tBomba.userData.pon(e.bomba ? (porQueNoBomba(e) ? 'BOMBA: NO SACA AGUA' : 'BOMBA: EN MARCHA') : fichasUsadas(e) >= FICHAS ? 'BOMBA: SIN ENERGÍA' : 'BOMBA: apagada',
+        e.bomba ? (porQueNoBomba(e) ? mal : '#ffc45e') : fichasUsadas(e) >= FICHAS ? mal : undefined);
       bBomba.material.emissiveIntensity = e.bomba ? 0.9 : 0.15;
       // apagado, el botón grande pasa a verde y late: es lo único que hay que encontrar a oscuras
       bApagar.material.color.set(e.apagado ? 0x3fcf73 : 0xe0483c); bApagar.material.emissive.set(e.apagado ? 0x3fcf73 : 0xe0483c); bApagar.material.emissiveIntensity = e.apagado ? 0.7 + Math.sin(tt * 4) * 0.3 : 0.3;

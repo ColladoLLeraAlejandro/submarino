@@ -2,7 +2,7 @@
 // INUNDAR, la PUERTA AL MAR, el agua que sube y baja, el TRAJE colgado y el CARRETE del cable. Todo se pulsa en la escena.
 import * as THREE from 'three';
 import { placa, nota } from './arte.js';
-import { ESCLUSA } from './buzo.js';
+import { ESCLUSA, faltaDentro } from './buzo.js';
 import { SUELO_Y, LARGO } from './barco.js';
 import { tapar, trajeBuzo, vestirCarrete } from './objetos.js';
 import { TENSION } from './tension.js';
@@ -28,7 +28,7 @@ export function montarEsclusa(escena, inter, { miAsiento = () => 0 } = {}) {
   const ojo = pon(new THREE.Mesh(new THREE.CircleGeometry(0.1, 16), gris(0.15, { color: 0x203040, metalness: 0.9 })), -0.03, 1.35, 0, hoja); ojo.rotation.y = -Math.PI / 2;
   for (const lado of [-1, 1]) registra(pon(new THREE.Mesh(new THREE.BoxGeometry(0.12, hh, 0.86), invisible), lado * 0.12, hh / 2, 0, hoja), {
     id: 'esclusa-dentro' + (lado < 0 ? '' : '-camara'), cerca: XC + lado * 0.3, accion: (e) => ({ t: 'puertaDentro', v: !e.esclusa.dentro }),
-    rotulo: (e) => (e.esclusa.dentro ? 'PUERTA DE DENTRO: abierta. Clic o E para CERRAR' : e.esclusa.agua > 0 ? `PUERTA DE DENTRO: cerrada, la cámara tiene agua (${Math.round(e.esclusa.agua * 100)} %). BOMBA en MÁQUINAS para vaciarla` : 'PUERTA DE DENTRO: cerrada. Clic o E para ABRIR'),
+    rotulo: (e) => (e.esclusa.dentro ? 'PUERTA DE DENTRO: abierta. Clic o E para CERRAR' : e.esclusa.agua > 0 ? faltaDentro(e) : 'PUERTA DE DENTRO: cerrada. Clic o E para ABRIR'),
   });
   pon(placa('CÁMARA DE LA ESCLUSA', 0.8, 0.12), XC - 0.06, YB + 1.88, -0.85).rotation.y = -Math.PI / 2;
   { const n = nota(['Para salir: TRAJE, entrar,', 'cerrar esta puerta, INUNDAR (8 s),', 'abrir la PUERTA AL MAR y salir.', 'Para volver: cerrar la de fuera', 'y BOMBA en MÁQUINAS (8 s).'], 0.62, 0.36, { giro: -0.02 }); pon(n, XC - 0.06, YB + 1.25, -0.85).rotation.y = -Math.PI / 2; }

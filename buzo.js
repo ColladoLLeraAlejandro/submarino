@@ -7,7 +7,7 @@
 // MÁQUINAS dé BOMBA (8 s vaciando) y abrir la de dentro.
 //
 // Fuera (mundo): x = metros hacia delante (como el submarino), y = profundidad (abajo +), z = de lado.
-import { fondo, fondoNat, bombaVa, msg, msgUna } from './logica.js';
+import { fondo, fondoNat, bombaVa, porQueNoBomba, msg, msgUna } from './logica.js';
 
 export const BUZO = { aire: 150, cable: 30, vel: 1.5, linterna: 6, bengala: 25, embiste: 8, pierde: 40, recoge: 2, despierta: 10, perdido: 40, inunda: 8, vacia: 8, traje: 3 };
 export const ESCLUSA = { traje: { x: 19.9, n: 1 }, carrete: { x: 18.2, n: 1 }, dentro: 20.8, valvula: { x: 21.45, n: 1 }, fuera: { x: 21.75, n: 1 }, camara: 20.85 };
@@ -26,6 +26,13 @@ export const dist3 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, (a.z ?? 0) - (b.
 export const buzoDe = (e, i) => (e.buzo && e.buzo.i === i ? e.buzo : null);
 export const vista = (e) => (e.bengala ? BUZO.bengala : BUZO.linterna);   // hasta dónde ve el buzo
 
+// lo que dice la puerta de dentro cerrada con agua en la cámara: lo que de verdad falta
+export function faltaDentro(e) {
+  const es = e.esclusa, pc = `${Math.round(es.agua * 100)} %`;
+  if (es.fuera) return `PUERTA DE DENTRO: no abre, la cámara tiene agua (${pc}). Cierra antes la PUERTA AL MAR`;
+  if (e.tutorial) return `PUERTA DE DENTRO: la cámara tiene agua (${pc}). ${es.volvio || es.vaciarTuto ? 'Se está vaciando sola: espera' : 'Clic o E: vaciarla (sola, 8 s)'}`;
+  return `PUERTA DE DENTRO: cerrada, la cámara tiene agua (${pc}). BOMBA en MÁQUINAS para vaciarla`;
+}
 export function crearEsclusa() { return { dentro: true, fuera: false, agua: 0 }; }
 
 function entra(e, rescate) {
@@ -33,17 +40,29 @@ function entra(e, rescate) {
   j.fuera = false; j.n = 1; j.x = 21.35; j.sube = null; j.rot = Math.PI;
   e.buzo = null; e.esclusa.volvio = true;
   if (rescate) { e.esclusa.fuera = false; j.desmayo = e.t + BUZO.despierta; e.cuenta.rescates++; msg(e, `¡${j.nombre} está dentro! El carrete cierra la PUERTA AL MAR. Despierta en 10 s. Ahora BOMBA (MÁQUINAS) para vaciar la ESCLUSA`, 'bien'); }
-  else { e.cuenta.vueltas++; msg(e, `${j.nombre} ha vuelto a la ESCLUSA: cerrar la PUERTA AL MAR y pedir BOMBA a MÁQUINAS`, 'info'); }
+  else { e.cuenta.vueltas++; msg(e, e.tutorial ? `Has vuelto a la ESCLUSA: cierra la PUERTA AL MAR (detrás de ti) y la cámara se vacía sola` : `${j.nombre} ha vuelto a la ESCLUSA: cerrar la PUERTA AL MAR y pedir BOMBA a MÁQUINAS`, 'info'); }
 }
 
 // Un paso de tiempo de la esclusa y del buzo (lo llama logica.paso)
 export function pasoBuzo(e, dt) {
   const es = e.esclusa;
-  if (es.agua > 0 && !es.fuera && es.vaciando !== false && bombaVa(e)) {
+  // La BOMBA vacía la cámara, salvo mientras alguien la está llenando para salir: el que va con el TRAJE dentro, con la
+  // puerta al mar cerrada y sin haber vuelto aún, o quien mantiene el volante de INUNDAR. (Antes vaciaba lo mismo que
+  // entraba y la cámara no se llenaba nunca con la bomba encendida.)
+  const saliendo = !es.volvio && !e.buzo && e.jugadores.some((j) => enCamara(j) && j.lleva === 'traje');
+  // En el TUTORIAL (solo, sin nadie en MÁQUINAS) la cámara se vacía sola cuando hace falta: al volver de fuera, o en
+  // cuanto alguien intenta abrir la puerta de dentro con agua. Así nadie se queda encerrado, haga lo que haga.
+  const vaciaSola = e.tutorial && (es.volvio || es.vaciarTuto) && !e.buzo;
+  if (es.agua > 0 && !es.fuera && es.vaciando !== false && (bombaVa(e) || vaciaSola) && (!saliendo || vaciaSola) && !(es.inundando > e.t)) {
     es.agua = Math.max(0, es.agua - dt / BUZO.vacia);
-    if (es.agua === 0) { es.volvio = false; msg(e, 'ESCLUSA vacía: ya se abre la puerta de dentro', 'bien'); }
+    if (es.agua === 0) { es.volvio = false; es.vaciarTuto = false; msg(e, 'ESCLUSA vacía: ya se abre la puerta de dentro', 'bien'); }
   }
-  if (es.agua > 0 && !es.fuera && es.volvio && !bombaVa(e) && e.jugadores.some(enCamara)) msgUna(e, 'Hay alguien en la ESCLUSA llena: ¡BOMBA en MÁQUINAS para vaciarla!', 'alarma', 25);
+  if (es.agua > 0 && es.fuera && es.volvio && !e.buzo && e.jugadores.some(enCamara)) msgUna(e, 'Cierra la PUERTA AL MAR (detrás de ti): con ella abierta la cámara no se vacía', 'alarma', 12);
+  if (!e.tutorial && es.agua > 0 && !es.fuera && es.volvio && !bombaVa(e) && e.jugadores.some(enCamara)) {
+    const no = porQueNoBomba(e);   // encendida pero sin sacar agua: se dice por qué, para que nadie espere a ciegas
+    if (no) msgUna(e, `La ESCLUSA no se vacía: la BOMBA está encendida pero ${no}`, 'alarma', 15);
+    else msgUna(e, 'Hay alguien en la ESCLUSA llena: ¡BOMBA en MÁQUINAS para vaciarla!', 'alarma', 25);
+  }
   const b = e.buzo; if (!b) return;
   const j = e.jugadores[b.i], A = ancla(e);
   if (b.estado === 'fuera') {
@@ -64,7 +83,7 @@ export function pasoBuzo(e, dt) {
   if (b.recoge > e.t && b.cable) {
     const d = Math.hypot(b.x - A.x, b.z - A.z), paso = Math.min(d, BUZO.recoge * dt);   // a lo largo del fondo, hacia la puerta
     if (d > 0.01) { b.x += ((A.x - b.x) / d) * paso; b.z += ((A.z - b.z) / d) * paso; b.y = suelo(b.x, b.z, e.sem); b.forzado++; }
-    if (Math.hypot(b.x - A.x, b.z - A.z) < 1.5 && Math.abs(b.y - A.y) < 3.5) return entra(e, b.estado === 'desmayado');
+    if (Math.hypot(b.x - A.x, b.z - A.z) < 1.5) return entra(e, b.estado === 'desmayado');   // (a cualquier hondura: en cuesta, el buzo queda por debajo de la escotilla)
   }
   // el cable no da más de 30 m: si el barco se va, arrastra al buzo
   const d = dist3(b, A);
@@ -94,14 +113,18 @@ export function aplicarBuzo(e, i, a) {
     case 'puertaDentro': {
       if (!cerca(j, { x: ESCLUSA.dentro, n: 1 }, 1.3)) return false;
       const v = a.v ?? !es.dentro; if (v === es.dentro) return true;
-      if (v && es.agua > 0) { msgUna(e, 'La cámara está llena de agua: no abre. BOMBA en MÁQUINAS para vaciarla', 'mal', 4); return false; }
+      if (v && es.agua > 0) {
+        if (es.fuera) { msgUna(e, 'La cámara tiene agua y la PUERTA AL MAR está abierta: ciérrala primero (detrás de ti) y luego se vacía', 'mal', 4); return false; }
+        if (e.tutorial) { if (!e.buzo) es.vaciarTuto = true; msgUna(e, e.buzo ? 'La cámara tiene agua y hay un buzo fuera: no abre' : 'Vaciando la cámara: espera 8 s y vuelve a abrir (en la partida la vacía la BOMBA de MÁQUINAS)', 'mal', 4); return false; }
+        msgUna(e, 'La cámara está llena de agua: no abre. BOMBA en MÁQUINAS para vaciarla', 'mal', 4); return false;
+      }
       es.dentro = v; e.pico += 2; msg(e, v ? 'Puerta de dentro de la ESCLUSA abierta' : 'Puerta de dentro de la ESCLUSA cerrada', 'info'); return true;
     }
     case 'inundar': {   // mantener el volante: 8 s inundando, con ruido
       if (!enCamara(j)) return false;
       if (es.dentro) { msgUna(e, 'Primero cierra la puerta de dentro', 'mal', 4); return false; }
       if (es.fuera || es.agua >= 1) return true;
-      es.agua = Math.min(1, es.agua + POR_GOLPE / BUZO.inunda + 0.001); e.pico += 1.2;
+      es.agua = Math.min(1, es.agua + POR_GOLPE / BUZO.inunda + 0.001); e.pico += 1.2; es.inundando = e.t + 2 * POR_GOLPE;
       if (es.agua >= 1) msg(e, 'ESCLUSA inundada: ya se abre la PUERTA AL MAR', 'info');
       return true;
     }
@@ -136,7 +159,9 @@ export function aplicarBuzo(e, i, a) {
     }
     case 'entrar': {
       const A = ancla(e);
-      if (!b || b.estado !== 'fuera' || Math.hypot(b.x - A.x, b.z - A.z) > 2.6 || Math.abs(b.y - A.y) > 4.5 || !es.fuera) return false;
+      // basta con estar junto a la escotilla, a cualquier hondura: con el barco posado en una cuesta, el buzo cae más hondo
+      // que ella y antes ya no podía volver (la pantalla del buzo ya decía «E: entrar» solo por la distancia en planta)
+      if (!b || b.estado !== 'fuera' || Math.hypot(b.x - A.x, b.z - A.z) > 2.6 || !es.fuera) return false;
       entra(e, false); return true;
     }
     case 'recoger': {   // mantener el carrete: recoge el cable a 2 m/s con el buzo en la punta

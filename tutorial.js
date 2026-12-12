@@ -3,7 +3,7 @@
 // reglas (logica.js no cambia): el tutorial solo prepara cada situación (un fuego, una vía de agua, un fusible…) y quita
 // lo que estorbaría aprender (averías al azar, la criatura, perder). Cada paso se completa haciendo la cosa, no leyendo.
 // Nada de esto corre en la partida normal: juego.js solo llama aquí si se ha entrado por el botón del tutorial.
-import { fondo, reventar, msg, posado, OBJETIVO } from './logica.js';
+import { fondo, reventar, msg, posado, OBJETIVO, fichasUsadas, FICHAS } from './logica.js';
 
 const nada = () => {};
 // texto: corto y sin jerga. donde: a qué sala ir. hecho(e, c, m): c = { yo, j, apuntado }; m = memoria del paso.
@@ -38,7 +38,8 @@ export const PASOS = [
     preparar: (e) => { e.averias.push({ id: 'tuto-agua', tipo: 'agua', sala: 0, x: 3.6, n: 0, lado: 1, progreso: 0 }); msg(e, '¡Vía de agua en el SONAR! (parches en TIMÓN)', 'alarma'); },
     hecho: (e) => !e.averias.some((a) => a.id === 'tuto-agua') },
   { id: 'bomba', titulo: 'Sacar el agua', donde: 'MÁQUINAS',
-    texto: 'El agua se junta abajo, en la SENTINA. En MÁQUINAS, enciende la BOMBA para sacarla. Gasta una luz de energía: si no queda, quítasela a otra cosa.',
+    texto: 'El agua se junta abajo, en la SENTINA. La saca la BOMBA: es el botón NARANJA redondo del tablero de MÁQUINAS, a la izquierda del rojo grande. Gasta una luz de energía, y ahora están las 3 en uso: primero quita una con − (la del BRAZO, por ejemplo) y luego pulsa el botón NARANJA.',
+    lista: (e) => [['Una luz libre (quita una con −)', fichasUsadas(e) < FICHAS || e.bomba], ['Botón NARANJA pulsado: BOMBA en marcha', e.bomba]],
     hecho: (e) => e.bomba },
   { id: 'fusible', titulo: 'Fusibles', donde: 'TAQUILLA del CAMAROTE y CUADRO de la SENTINA',
     texto: 'Ha saltado el FUSIBLE de las LUCES. Coge uno en la TAQUILLA del CAMAROTE. El CUADRO está debajo, en la SENTINA: se baja por el hueco de la litera del CAMAROTE. Ponlo en el cuadro.',
@@ -60,21 +61,21 @@ export const PASOS = [
     preparar: (e, m) => { m.n = e.cuenta.senuelos; }, hecho: (e, c, m) => e.cuenta.senuelos > m.n },
   { id: 'posar', titulo: 'Posar el barco', donde: 'TIMÓN',
     texto: 'Ya estáis cerca del fondo. Para salir de buzo, el barco tiene que estar quieto en el fondo: en el TIMÓN, baja la palanca POSAR y espera a tocarlo.',
-    // (el tutorial os lleva a un fondo llano: en cuesta, el buzo cae más hondo que la escotilla y no llega a volver a entrar)
+    // (el tutorial os lleva a un fondo llano: es más fácil de ver; en cuesta también se puede volver a entrar)
     preparar: (e) => { const s = e.sub; let x = s.x, mejor = 1e9;
       for (let q = 20; q < 280; q += 2) { const d = Math.abs(fondo(q, e.sem) - fondo(q - 10.6, e.sem)) + Math.abs(fondo(q, e.sem) - fondo(q - 5, e.sem)); if (d < mejor) { mejor = d; x = q; } }
       Object.assign(s, { x, y: fondo(x, e.sem) - 10, vx: 0, vy: 0 }); e.mando.motor = 0; },
     lista: (e) => [['Palanca POSAR abajo', !!e.mando.posar], ['En el fondo', posado(e)]],
     hecho: (e) => posado(e) },
   { id: 'buzo', titulo: 'Salir de buzo', donde: 'ESCLUSA (abajo, detrás: escala de MÁQUINAS)',
-    texto: 'Primero apaga la BOMBA en MÁQUINAS (si no, vacía la cámara mientras la llenas). Baja a la ESCLUSA. Mantén E en el TRAJE para ponértelo. Entra en la cámara, cierra la puerta de dentro, mantén E en el volante de INUNDAR, abre la PUERTA AL MAR y sal andando.',
-    lista: (e, c) => [['BOMBA apagada', !e.bomba || !!c.j.fuera], ['Traje puesto', c.j.lleva === 'traje' || !!c.j.fuera], ['Puerta de dentro cerrada', !e.esclusa.dentro || !!c.j.fuera], ['Cámara inundada', e.esclusa.agua >= 1 || !!c.j.fuera], ['Puerta al mar abierta', e.esclusa.fuera || !!c.j.fuera], ['Fuera', !!c.j.fuera]],
+    texto: 'Baja a la ESCLUSA. Mantén E en el TRAJE para ponértelo. Entra en la cámara, cierra la puerta de dentro, mantén E en el volante de INUNDAR, abre la PUERTA AL MAR y sal andando.',
+    lista: (e, c) => [['Traje puesto', c.j.lleva === 'traje' || !!c.j.fuera], ['Puerta de dentro cerrada', !e.esclusa.dentro || !!c.j.fuera], ['Cámara inundada', e.esclusa.agua >= 1 || !!c.j.fuera], ['Puerta al mar abierta', e.esclusa.fuera || !!c.j.fuera], ['Fuera', !!c.j.fuera]],
     hecho: (e, c) => !!c.j.fuera },
   { id: 'volver', titulo: 'Volver a entrar', donde: 'fuera, junto a la escotilla',
-    texto: 'Fuera tienes aire para 150 s y 30 m de cable. Vuelve a la escotilla, pulsa E para entrar y cierra la PUERTA AL MAR.',
-    hecho: (e, c) => !c.j.fuera && !e.esclusa.fuera,
-    // en la partida de verdad, la cámara la vacía la BOMBA de MÁQUINAS (otro compañero); aquí estás solo y se vacía sola
-    alAcabar: (e) => { e.esclusa.agua = 0; msg(e, 'Cámara vacía (en la partida de verdad la vacía la BOMBA de MÁQUINAS)', 'bien'); } },
+    texto: 'Fuera tienes aire para 150 s y 30 m de cable. Vuelve a la escotilla y pulsa E para entrar. Dentro, cierra la PUERTA AL MAR (detrás de ti): la cámara se vacía sola en 8 s. En la partida de verdad la vacía la BOMBA de MÁQUINAS, que la lleva otro.',
+    lista: (e, c) => [['Dentro', !c.j.fuera], ['PUERTA AL MAR cerrada', !c.j.fuera && !e.esclusa.fuera], ['Cámara vacía', !c.j.fuera && e.esclusa.agua === 0]],
+    // (la vacía la regla del tutorial en buzo.js: e.tutorial; antes se vaciaba de golpe solo en este paso, y quien volvía a salir más tarde se quedaba encerrado)
+    hecho: (e, c) => !c.j.fuera && !e.esclusa.fuera && e.esclusa.agua === 0 },
   { id: 'carrete', titulo: 'El carrete', donde: 'ESCLUSA',
     texto: 'Abre la puerta de dentro. Busca el CARRETE del cable y míralo: si el buzo se queda sin aire fuera, otro lo trae de vuelta manteniendo E aquí.',
     hecho: (e, c, m) => { if (c.apuntado?.id === 'carrete') m.mirado = (m.mirado || 0) + 1; return (m.mirado || 0) > 8; } },
@@ -93,12 +94,12 @@ export const PASOS = [
 export function crearTutorial() {
   const t = { paso: 0, m: {}, listo: null, fin: false, saltados: 0 };
   const P = () => PASOS[t.paso];
-  t.empezar = (e) => { quitarAzar(e); t.paso = 0; t.m = {}; (P().preparar || nada)(e, t.m); };
+  t.empezar = (e) => { e.tutorial = true; quitarAzar(e); t.paso = 0; t.m = {}; (P().preparar || nada)(e, t.m); };
   t.siguiente = (e) => {
     if (t.paso >= PASOS.length - 1) { t.fin = true; return; }
     t.paso++; t.m = {}; t.listo = null; (P().preparar || nada)(e, t.m);
   };
-  t.saltar = (e) => { t.saltados++; (P().alAcabar || nada)(e); t.siguiente(e); };
+  t.saltar = (e) => { t.saltados++; (P().alAcabar || nada)(e); limpiar(e); t.siguiente(e); };
   // cada vuelta del bucle del anfitrión: quita lo que estorba y mira si el paso está hecho
   t.tick = (e, c) => {
     if (t.fin) return;
@@ -109,12 +110,20 @@ export function crearTutorial() {
   t.actual = () => ({ n: t.paso + 1, de: PASOS.length, ...P() });
   return t;
 }
+// Al saltar un paso se quita lo que ese paso había preparado (antes, saltar el del fuego dejaba el TIMÓN ardiendo para
+// siempre: sin TIMÓN no se puede posar y no se llega a salir de buzo).
+function limpiar(e) {
+  e.averias = e.averias.filter((a) => !String(a.id).startsWith('tuto-') && a.tipo !== 'tubo');
+  for (const k of Object.keys(e.fusibles)) e.fusibles[k] = 1;
+  for (const c of Object.keys(e.valvulas)) e.valvulas[c] = true;
+}
 // Sin sorpresas mientras se aprende: ni averías al azar, ni chapuza, ni criatura, ni perder. (Solo en el tutorial.)
 function quitarAzar(e) {
   e.proxAveria = e.proxFusible = e.proxTubo = 1e9; e.chapuza = null; if (e.puerta) { e.puerta.prox = 1e9; e.puerta.cerrada = false; }
   e.bicho.interes = 0; e.bicho.x = e.sub.x + 400; e.bicho.y = 280;
   e.bateria = Math.max(e.bateria, 60); e.casco = Math.max(e.casco, 60); e.agua = Math.min(e.agua, 30); e.apagon = null;
   e.soldador.cargas = Math.max(e.soldador.cargas, 2);
+  if (e.buzo) e.buzo.aire = Math.max(e.buzo.aire, 40);   // solo, nadie te recogería desmayado: el aire no se acaba
   for (const k of ['fusibles', 'bengalas', 'senuelos']) e.stock[k] = Math.max(e.stock[k], 1);
   const s = e.sub, suelo = fondo(s.x, e.sem);
   if (!e.mando.posar && s.y + 2 > suelo - 6) { s.y = suelo - 8; s.vy = Math.min(0, s.vy); }   // no llega a chocar con el fondo (posando, baja sin golpe)
