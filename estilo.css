@@ -32,7 +32,7 @@ input { font: inherit; padding: 10px 12px; border-radius: 6px; border: 1px solid
 #ruido-txt { min-width: 120px; font-size: 13px; }
 #cajas { font-weight: 800; color: var(--amarillo); font-size: 18px; }
 #dondeestoy { color: #ccc; }
-#hud #sonido { padding: 4px 10px; font-size: 13px; }
+#hud #sonido, #hud #abrir-mando-juego { padding: 4px 10px; font-size: 13px; }
 #hud .hueco-voz { margin-left: auto; }
 .controles-voz { display: inline-flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 13px; }
 .controles-voz button { padding: 4px 10px; font-size: 13px; }
@@ -182,14 +182,34 @@ body.mando button:focus, body.mando input:focus, body.mando [data-mando]:focus {
 .teclado-mando .teclas { display: grid; grid-template-columns: repeat(10, minmax(34px, 1fr)); gap: 6px; max-width: 560px; }
 .teclado-mando .teclas button { padding: 6px 0; }
 .teclado-mando .teclas button.ancha { grid-column: span 3; }
-#panel-mando { position: fixed; inset: 0; display: grid; place-items: center; background: #050807dd; z-index: 60; overflow: auto; }
-#panel-mando .tarjeta { max-width: 640px; width: calc(100% - 32px); }
-#panel-mando .rombo-grande { font-size: 84px; line-height: 1; color: #ffd24a; padding: 6px; border-radius: 10px; }
-#panel-mando .reparto { border-collapse: collapse; margin: 10px 0; font-size: 15px; }
-#panel-mando .reparto td { padding: 4px 8px; border-bottom: 1px solid #333; vertical-align: top; }
+#panel-mando { position: fixed; inset: 0; display: grid; place-items: center; background: #050807e6; z-index: 60; overflow: auto; }
+#panel-mando .tarjeta { max-width: 1040px; width: calc(100% - 32px); box-sizing: border-box; }
+#panel-mando h2 { margin: 0 0 8px; }
+#panel-mando h2 .suave { font-size: 16px; font-weight: 400; }
+.dos-mando { display: grid; grid-template-columns: minmax(300px, 1.05fr) 1fr; gap: 22px; align-items: start; }
+#mando-vivo { border-radius: 12px; padding: 4px; outline-offset: 2px; }
+#mando-dibujo { width: 100%; display: block; }
+#mando-dibujo .cuerpo { fill: #141a17; stroke: #3b4a40; stroke-width: 2; }
+#mando-dibujo .p { fill: #2f3a34; stroke: #72806f; stroke-width: 1.5; cursor: pointer; }
+#mando-dibujo .p:hover { stroke: #fff3c9; }
+#mando-dibujo .p.ok { stroke: #4fbf6a; stroke-width: 3.5; }
+#mando-dibujo .lado.ok { fill: #4fbf6a; }
+#mando-dibujo .p.on { fill: var(--amarillo); }
+#mando-dibujo .p.pide { fill: #a4521f; stroke: #ffd24a; stroke-width: 4; animation: mando-pide 0.6s infinite alternate; }
+@keyframes mando-pide { to { fill: #ffd24a; } }
+#mando-dibujo .bola { fill: #e8dfc4; cursor: pointer; }
+#mando-dibujo text { fill: #e8dfc4; font: 700 13px system-ui, sans-serif; text-anchor: middle; pointer-events: none; }
+#mando-dibujo .on + text, #mando-dibujo .pide + text { fill: #14100a; }
+#mando-lado { min-height: 410px; }
+#mando-llega { font: 13px/1.4 ui-monospace, Menlo, Consolas, monospace; min-height: 2.8em; margin: 6px 4px 0; }
+#panel-mando .reparto { border-collapse: collapse; margin: 6px 0; font-size: 14px; }
+#panel-mando .reparto td { padding: 3px 8px 3px 0; border-bottom: 1px solid #333; vertical-align: top; }
 #panel-mando .reparto td:first-child { white-space: nowrap; font-weight: 700; }
-#panel-mando .grande-mando { font-size: 28px; text-align: center; }
-#panel-mando .grande-mando .rombo { color: #ffd24a; }
+#panel-mando .grande-mando { font-size: 25px; line-height: 1.25; margin: 6px 0; }
+#panel-mando .aviso-mando { color: #ffb08a; min-height: 2.8em; margin: 4px 0; }
+#panel-mando button:disabled { opacity: 0.45; cursor: default; }
+#mando-faltan { min-height: 5.6em; }
+@media (max-width: 760px) { #panel-mando { place-items: start center; } .dos-mando { grid-template-columns: 1fr; gap: 8px; } #mando-lado { min-height: 0; } }
 /* tutorial en solitario (10-12): panel oscuro arriba a la derecha, debajo de la barra */
 #tutorial { position: fixed; top: 64px; right: 14px; width: min(360px, calc(100vw - 28px)); background: #141a17f0; border: 2px solid #2c3b31; border-radius: 8px; padding: 10px 14px; z-index: 6; color: #e8dfc4; font-size: 15px; }
 #tutorial h3 { margin: 2px 0 6px; color: var(--amarillo); font-size: 19px; letter-spacing: 1px; }

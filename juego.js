@@ -299,9 +299,11 @@ function pintarInicio() {
         <button class="${sala ? 'grande' : ''}" id="entrar">Entrar en la sala</button>
       </div>
       ${sala ? '' : '<div class="fila" style="margin-top:14px"><button id="tutorial-solo">Aprender a jugar (solo)</button><span class="suave">Un tutorial paso a paso por todo el barco. No hace falta nadie más.</span></div>'}
+      <div class="fila" style="margin-top:14px"><button id="abrir-mando" title="Tecla G">Mando: ver y asignar los botones</button><span class="suave">Si juegas con mando: comprueba que cada botón y cada joystick va a su sitio. También con la tecla G o Start.</span></div>
       ${mando.tecladoHTML()}
     </div>`;
   mando.enganchaTeclado($app);
+  document.getElementById('abrir-mando').onclick = () => mando.abrirPanel();
   document.getElementById('crear')?.addEventListener('click', () => crearSala());
   document.getElementById('tutorial-solo')?.addEventListener('click', () => empezarTutorial());
   document.getElementById('entrar').addEventListener('click', () => entrar(document.getElementById('codigo').value));
@@ -339,7 +341,8 @@ function pintarSala() {
       <p class="suave" id="micro">${MIC}</p>
       <p class="hueco-voz"></p><p class="suave">Os oís dentro del juego: en la sala, todos a todo volumen; en el barco, más bajo cuanto más lejos, y al buzo solo por el teléfono del cable. Mejor con cascos.</p>
     </div>
-    <div class="tarjeta">${EXPLICA}<p class="suave">Controles: haz clic en la vista y mira moviendo el ratón (Esc lo suelta). W A S D para andar y desplazarte de lado. Clic para pulsar aquello a lo que apunta el punto del centro: los botones y teclas de tu puesto; las notas pegadas te dicen qué hace cada cosa. E para coger herramientas y (mantenida) para arreglar. M silencia tu micro.</p><p class="solo-mando">Con mando: joystick izquierdo para andar, derecho para mirar, ${mando.rombo('abajo')} (o el gatillo derecho) para usar y, mantenido, arreglar. ${mando.rombo('derecha')} deja el periscopio, ${mando.rombo('izquierda')} la linterna del buzo, Select silencia el micro y Start enseña los botones (y los arregla si llegan cambiados).</p></div>`;
+    <div class="tarjeta">${EXPLICA}<p class="suave">Controles: haz clic en la vista y mira moviendo el ratón (Esc lo suelta). W A S D para andar y desplazarte de lado. Clic para pulsar aquello a lo que apunta el punto del centro: los botones y teclas de tu puesto; las notas pegadas te dicen qué hace cada cosa. E para coger herramientas y (mantenida) para arreglar. M silencia tu micro.</p><p class="solo-mando">Con mando: joystick izquierdo para andar, derecho para mirar, ${mando.rombo('abajo')} (o el gatillo derecho) para usar y, mantenido, arreglar. ${mando.rombo('derecha')} deja el periscopio, ${mando.rombo('izquierda')} la linterna del buzo, Select silencia el micro y Start enseña los botones y deja asignarlos (también la tecla G).</p><div class="fila"><button id="abrir-mando" title="Tecla G">Mando: ver y asignar los botones</button></div></div>`;
+  document.getElementById('abrir-mando').onclick = () => mando.abrirPanel();
   document.getElementById('copiar').onclick = () => { navigator.clipboard?.writeText(enlace); aviso('Enlace copiado'); };
   document.getElementById('empezar') && (document.getElementById('empezar').onclick = () => manejar(0, { t: 'empezar', id: miId }));
   for (const b of document.querySelectorAll('button.tripulante')) b.onclick = () => elegir(b.dataset.id);
@@ -377,7 +380,7 @@ function montarJuego() {
       <div class="medidor"><span>RUIDO</span><div class="barra-ruido"><div id="ruido"></div><i style="left:${UMBRAL}%"></i></div><b id="ruido-txt"></b></div>
       <div id="cajas"></div><div id="dondeestoy"></div>
       <span class="hueco-voz"></span>
-      <button id="sonido" title="Sonido">${sonidoActivo() ? 'Sonido: sí' : 'Sonido: no'}</button>
+      <button id="abrir-mando-juego" title="Ver y asignar los botones del mando (tecla G)">Mando</button><button id="sonido" title="Sonido">${sonidoActivo() ? 'Sonido: sí' : 'Sonido: no'}</button>
     </div>
     <div id="mensajes"></div>
     <div id="pista"></div>
@@ -392,6 +395,7 @@ function montarJuego() {
     });
   }
   pintarControlesVoz();
+  document.getElementById('abrir-mando-juego').onclick = (ev) => { ev.target.blur(); mando.abrirPanel(); };
   document.getElementById('sonido').onclick = (ev) => { ev.target.textContent = alternarSonido() ? 'Sonido: sí' : 'Sonido: no'; ev.target.blur(); };
   // mirar arrastrando con el ratón
   // y pulsar: un clic sin arrastrar sobre una pieza del puesto la acciona
@@ -446,6 +450,7 @@ function montarJuego() {
 addEventListener('keydown', (ev) => {
   if (ev.target.tagName === 'INPUT') return;
   const k = ev.key.toLowerCase(); teclas.add(k); mando.modo(false);
+  if (k === 'g' && !ev.repeat && !ev.metaKey && !ev.ctrlKey) { teclas.clear(); mando.modo(false); return mando.abrirPanel(); }
   if (k === 'e' && !ev.repeat) usarE(true);
   if (k === 'm' && !ev.repeat && codigo && !/input/i.test(ev.target?.tagName || '') && estadoMicro() !== 'no' && estadoMicro() !== 'no hay') alternarMicro();
   if (k === 'f' && !ev.repeat && yo?.fuera && pantalla === 'juego') enviar({ t: 'luz' });
@@ -736,7 +741,7 @@ function pintarCamara(e, c) {
 
 // ================= MANDO =================
 // mando.js lo lee; aquí se convierte en lo mismo que hacen teclado y ratón (W A S D, mirar, E, F, M).
-let ejesMando = { lx: 0, ly: 0, rx: 0, ry: 0 }, usaMando = false, mandoAntes = null, crudoAntes = [], navDir = '', navT = 0, tickAntes = performance.now(), ultimoFoco = null;
+let ejesMando = { lx: 0, ly: 0, rx: 0, ry: 0 }, usaMando = false, navDir = '', navT = 0, tickAntes = performance.now(), ultimoFoco = null;
 const QUIETO = { lx: 0, ly: 0, rx: 0, ry: 0 };
 function ejesAndar() {   // teclado y joystick izquierdo juntos, sin pasar de 1
   let lado = (teclas.has('d') ? 1 : 0) - (teclas.has('a') ? 1 : 0) + ejesMando.lx;
@@ -756,39 +761,35 @@ function navegar(raiz, dir, elegir) {
   let act = document.activeElement;
   if (!lista.includes(act)) {   // nada elegido (pantalla nueva o repintada): el de antes si sigue, o el principal
     const antes = ultimoFoco && raiz.querySelector(ultimoFoco);
-    act = (antes && lista.includes(antes) && antes) || lista.find((el) => el.matches('#otra, #empezar, #crear, #entrar.grande, #rombo-vivo')) || lista[0];
+    act = (antes && lista.includes(antes) && antes) || lista.find((el) => el.matches('#otra, #empezar, #crear, #entrar.grande, #mando-vivo')) || lista[0];
     mando.enfocar(act); return;
   }
   ultimoFoco = selectorDe(act);
   if (dir) {
     if (act.type === 'range' && dir[0]) { act.value = Number(act.value) + dir[0] * Number(act.step || 1); act.dispatchEvent(new Event('input')); return; }
-    const v = mando.vecino(act, lista, dir[0], dir[1]); if (v) { mando.enfocar(v); ultimoFoco = selectorDe(v); }
+    // desde el dibujo del mando, cualquier dirección lleva a los botones de al lado
+    const v = act.id === 'mando-vivo' ? raiz.querySelector('#mando-asignar') : mando.vecino(act, lista, dir[0], dir[1]); if (v) { mando.enfocar(v); ultimoFoco = selectorDe(v); }
     return;
   }
   if (elegir) {
     if (act.tagName === 'INPUT') { const t = raiz.querySelector('[data-tecla]'); if (t && mando.enModoMando()) mando.enfocar(t); return; }
-    if (act.id !== 'rombo-vivo') act.click();
+    if (act.id !== 'mando-vivo') act.click();
   }
 }
 function tickMando() {
   requestAnimationFrame(tickMando);
   const ahora = performance.now(), dt = Math.min(0.1, (ahora - tickAntes) / 1000); tickAntes = ahora;
-  const gp = mando.mandoConectado();
-  if (!gp) { ejesMando = QUIETO; usaMando = false; mandoAntes = null; crudoAntes = []; return; }
-  const crudo = gp.buttons.map((q) => q.pressed || q.value > 0.5), antesCrudo = crudoAntes; crudoAntes = crudo;
-  const l = mando.leer(gp, mando.cambioActual()), nuevos = mando.pulsados(mandoAntes, l); mandoAntes = l;
-  const mueve = Math.hypot(l.lx, l.ly, l.rx, l.ry) > 0;
-  if (crudo.some((b, i) => b && !antesCrudo[i]) || mueve) mando.modo(true);
-  if (!mando.enModoMando()) { ejesMando = QUIETO; usaMando = false; return; }
-  const n = (k) => nuevos.includes(k);
-  // el panel «Mando» (Start)
+  const m = mando.sondear();   // el último mando que se ha tocado, ya leído con su mapa
+  if (m?.tocado) mando.modo(true);
+  // el panel «Mando» va antes que nada: se maneja también con ratón y teclado, y sin mando
   if (mando.panelAbierto()) {
     ejesMando = QUIETO; usaMando = false;
-    mando.manejarPanel(gp, antesCrudo);
-    if (mando.aprendiendoAhora() || !mando.panelAbierto()) return;
-    if (n('start')) return mando.cerrarPanel();
-    return navegarCon(document.getElementById('panel-mando'), l, n, ahora);
+    if (!mando.manejarPanel(m, [...(navigator.getGamepads?.() || [])], ahora) || !mando.enModoMando()) return;
+    if (m.nuevos.includes('start')) return mando.cerrarPanel();
+    return navegarCon(document.getElementById('panel-mando'), m.l, (k) => m.nuevos.includes(k), ahora);
   }
+  if (!m || !mando.enModoMando()) { ejesMando = QUIETO; usaMando = false; return; }
+  const { l } = m, n = (k) => m.nuevos.includes(k);
   if (n('start')) return mando.abrirPanel();
   if (n('select') && codigo && estadoMicro() !== 'no' && estadoMicro() !== 'no hay') alternarMicro();
   const jugando = pantalla === 'juego' && p?.e && !p.e.fin && yo;
