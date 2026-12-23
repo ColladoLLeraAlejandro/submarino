@@ -90,7 +90,7 @@ export async function empezar(q) {
   function pausar() { if (pantalla !== 'juego' || pausa) return; pausa = true; parar(); entrada.activar(false); pant.pausa({ solo: P.solo, anfitrion: P.anfitrion, noche: N.resumen(P.e, reglas), otros: !P.solo && P.sala.jugadores.some((j, i) => i !== P.yoI && !j.ausente) }); sonido?.pantalla?.('pausa'); }
 
   // ================= dentro =================
-  let vistoN = 0, tPos = 0, lejos = 0, apunta = null, tApunta = 0, mant = null, tMant = 0, dtMant = 0, puestoLocal = null, estadoAntes = 'vivo', corte = 0, golpe = 0, moverSalir = 0, rapto = 0, tEco = 0, negado = 0, tCorto = -9, gastado = false, llevaba = null;
+  let vistoN = 0, tPos = 0, lejos = 0, apunta = null, tApunta = 0, mant = null, empuje = null, tMant = 0, dtMant = 0, puestoLocal = null, estadoAntes = 'vivo', corte = 0, golpe = 0, moverSalir = 0, rapto = 0, tEco = 0, negado = 0, tCorto = -9, gastado = false, llevaba = null;
   let caida = null, pasoVisto = '', valorAntes = 0, finDe = null; const despiertan = new Set();
   function entrarEnJuego() {
     oirme(false); negro.quitar(); caida = null; gente.olvidar(); pasoVisto = '';
@@ -157,7 +157,7 @@ export async function empezar(q) {
     const puede = q_ && q_.puede !== false && q_.accion;
     if (puede && q_.accion.t === 'puerta') {
       // deprisa, de golpe (y se oye); aguantando el botón, con cuidado
-      if (ent.usar.toque) { if (yo.corriendo) { P.hacer({ ...q_.accion, fuerte: true }); mant = null; } else mant = { obj: apunta, puerta: q_.accion, t }; }
+      if (ent.usar.toque) { if (yo.corriendo) { P.hacer({ ...q_.accion, fuerte: true }); mant = null; empuje = { id: q_.accion.id, k: 0, t }; } else mant = { obj: apunta, puerta: q_.accion, t }; }
       if (mant?.puerta && mant.puerta.id === q_.accion.id) { if (ent.usar.abajo) { const d = t - mant.t; k = Math.max(0, (d - CALMA) / (SEG_PUERTA - CALMA + 0.35)); if (k >= 1) { P.hacer({ ...mant.puerta }); mant = null; k = 0; } } else { P.hacer(t - mant.t <= CALMA + 0.06 ? { ...mant.puerta, fuerte: true } : { ...mant.puerta }); mant = null; } }   // soltar a medias también la mueve, sin golpe
     } else if (puede && q_.mantener > 0) {
       if (ent.usar.toque || (ent.usar.abajo && !mant && !gastado)) { mant = { obj: apunta, clave: clave(q_.accion), hecho: 0, base: q_.hecho || 0, dura: q_.mantener, texto: q_.texto }; dtMant = 0.05; tMant = 0; }
@@ -170,6 +170,7 @@ export async function empezar(q) {
         if (q_.accion.t === 'usar' && c?.tipo === 'energia') puestoLocal = c.id; else P.hacer(q_.accion.t === 'toc' ? { ...q_.accion, rot: yo.camara.rot } : { ...q_.accion });
       } else if (q_ && ent.usar.toque) negado = t;
     }
+    if (mant?.puerta) empuje = { id: mant.puerta.id, k, t }; else if (empuje && t - empuje.t > 0.55) empuje = null; yo.empuja = empuje;   // la mano sigue en la puerta mientras se mueve
     if (!mant) yo.esfuerzo = 0;
     if (j.lleva && j.estado === 'vivo') { if (ent.soltar) P.hacer({ t: 'soltar' }); if (ent.tirar) P.hacer({ t: 'soltar', tirar: true }); }
     hud.accion(roce === 'aparta' ? { texto: 'Agachado, despacio', aviso: true, tecla: ['C', 'derecha'], sinTecla: ent.conDedos || yo.postura === 'agachado' || yo.postura === 'gatas' } : q_, k, t - tCorto < 2);

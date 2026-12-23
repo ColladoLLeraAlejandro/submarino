@@ -25,13 +25,15 @@ export class Piezas {
   impulso(L, id, fuerte) { const P = L?.puertas.get(id); if (P) P.fuerte = fuerte ? 1 : 0; }
   pintar(L, e, yo, dt, t) {
     const pt = e.puertas?.[L.id] || {}, s = e.sub || {}, en = s.energia || {}, corriente = (e.luces?.sub ?? 1) > 0.02 ? 1 : 0;
+    if (yo && L.id === yo.lugar) yo.mango = null;
     for (const [id, P] of L.puertas) {
-      const E = pt[id] || {}, ab = E.abierta ?? P.p?.abierta ?? true, rota = !!E.rota, meta = rota ? P.max * 0.62 : ab ? P.max : 0; if (P.a === null) P.a = meta; const f = P.fuerte;
+      const mia = yo?.lugar === L.id && yo.empuja?.id === id ? yo.empuja : null, E = pt[id] || {}, ab = E.abierta ?? P.p?.abierta ?? true, rota = !!E.rota, meta = rota ? P.max * 0.62 : ab ? P.max : 0; if (P.a === null) P.a = meta; const f = P.fuerte;
       const n = Math.max(1, Math.ceil(dt / 0.012)), h = dt / n; for (let i = 0; i < n; i++) { const d = meta - P.a, falta = Math.abs(d) > 0.02, em = lim(d * 9, -1, 1) * (f ? 26 : 6.2), roce = f ? 1.6 : 2.9; if (falta || Math.abs(P.v) > 0.02) { P.v += (em - P.v * roce) * h; P.a += P.v * h; } else { P.v = 0; P.a = meta; }
         if (P.a < 0) { P.a = 0; P.v = Math.abs(P.v) > 0.5 ? -P.v * 0.16 : 0; } if (P.a > P.max) { P.a = P.max; P.v = Math.abs(P.v) > 0.4 ? -P.v * 0.28 : 0; } }
       if (Math.abs(P.a - meta) < 0.01) P.fuerte = 0; P.tiembla = Math.max(0, P.tiembla - dt * 2.6); const g = Math.max(E.golpe || 0, 0) * 0.012, tb = P.tiembla * 0.035 * Math.sin(t * 70) + g * Math.sin(t * 43);
       P.o.quaternion.copy(P.q0).multiply(Q.setFromAxisAngle(P.eje, (P.a + Math.abs(tb)) * P.sg)); if (rota) P.o.quaternion.multiply(Q.setFromAxisAngle(EX, 0.05));
-      P.vol += ((ab ? 1 : 0) * 5.2 - P.vol) * Math.min(1, dt * 4.5); for (const m of P.volantes) gira(m, 'x', P.vol + tb * 3); for (const m of P.cierres) gira(m, 'x', (ab ? 0.9 : 0) * Math.min(1, P.vol / 5));
+      P.vol += ((ab ? 5.2 : mia ? 2.4 * mia.k : 0) - P.vol) * Math.min(1, dt * 4.5); for (const m of P.volantes) gira(m, 'x', P.vol + tb * 3); for (const m of P.cierres) gira(m, 'x', (ab ? 0.9 : 0) * Math.min(1, P.vol / 5));
+      if (mia) yo.mango = llanta(P, yo);
     }
     L.tapa ||= { x: s.tapa ? 1 : 0, v: 0 }; if (L.id === 'sub') { const T = L.tapa, meta = s.tapa ? 1 : 0, n = Math.max(1, Math.ceil(dt / 0.012)), h = dt / n; for (let i = 0; i < n; i++) { T.v += ((meta ? 2.4 * (0.35 + T.x) : -1.5) - T.v * 0.9) * h; T.x += T.v * h; if (T.x > 1) { T.x = 1; T.v = T.v > 0.25 ? -T.v * 0.18 : 0; } if (T.x < 0) { T.x = 0; T.v = 0; } } }
     // escondites: la hoja se abre y se cierra sola cuando alguien entra o sale
@@ -39,7 +41,6 @@ export class Piezas {
       const quien = (e.jugadores || []).filter((j) => j.lugar === L.id && j.estado === 'escondido' && j.escondite === E.id).map((j) => j.id ?? j.nombre).join(); if (quien !== E.quien) { if (E.quien !== null) E.t = 0.55; E.quien = quien; }
       E.t = Math.max(0, E.t - dt); E.o.quaternion.copy(E.q0).multiply(Q.setFromAxisAngle(E.eje, E.max * lim(muelle(E.s, E.t > 0 ? 0.6 : 0, 70, 13, dt), 0, 1)));
     }
-    if (yo && L.id === 'sub') yo.mango = null;
     for (const m of L.moviles) {
       const q = m.que, mi = m.tipo; let k;
       if (q === 'sombra') { // algo grande cruza por la cubierta y tapa las rendijas: solo mientras el Eco anda fuera
@@ -49,6 +50,7 @@ export class Piezas {
       if (mi === 'cerradura') { if (q === 'llave') { const E = pt[m.id] || {}, girada = pt.camara?.abierta ? 1 : lim(((E.hasta || 0) - (e.t || 0)) / 0.12, 0, 1); m.ll ??= metida(m.o); m.ll.visible = !!E.puesta; gira(m, 'x', +(m.x.abre ?? 1.57) * lim(muelle(m.s, girada, girada > 0 ? 130 : 420, 17, dt), -0.05, 1.08)); } continue; }   // la llave se queda puesta; girada aguanta un rato y vuelve de un salto
       if (/membrana/.test(q)) { const r = Math.pow(0.5 + 0.5 * Math.sin(t * 1.15), 1.6) + 0.12 * Math.sin(t * 7.3) * Math.sin(t * 0.9); m.o.scale.set(1 + 0.10 * r, 1 + 0.018 * r, 1 + 0.018 * r); continue; }   // respira
       if (mi === 'energia' && /^palanca-/.test(q)) { cuchilla(m, q.slice(8), en, yo, dt); continue; }   // antes que nada: «palanca-motor» también lleva «motor» en el nombre, y giraba como el cigüeñal
+      if (/^palanca/.test(q) && PULSO[mi]) { palanca(m, PULSO[mi](e, s) ? 1 : 0, mi === 'tapa', e, yo, dt); continue; }
       if (/tapa|hoja/.test(q)) { const max = +(m.x.abre ?? 1.75), abierta = 1 - L.tapa.x; gira(m, 'z', max * abierta); continue; }
       if (mi === 'timon' || /^timon|rueda-timon/.test(q)) { gira(m, 'x', muelle(m.s, (s.timon || 0) * 2.4, 60, 9, dt)); continue; }
       if (mi === 'profundidad' && /palanca|volante|planos|rueda/.test(q)) { gira(m, /palanca/.test(q) ? 'z' : 'x', muelle(m.s, (s.planos || 0) * (/palanca/.test(q) ? 0.5 : 2), 60, 9, dt)); continue; }
@@ -64,6 +66,21 @@ export class Piezas {
       if (/palanca|interruptor|volante|boton|manivela/.test(q)) { const usa = m.id && (e.jugadores || []).some((j) => j.usando === m.id), hecho = mi === 'lastre' ? (e.sucesos || []).some((x) => x.tipo === 'lastre') : mi === 'tocadiscos' ? s.tocadiscos : mi === 'tapa' ? s.tapa : false; if (/volante|manivela/.test(q)) { m.w += ((usa ? 3.2 : 0) - m.w) * Math.min(1, dt * 5); m.g += m.w * dt; gira(m, 'x', m.g); } else gira(m, 'z', muelle(m.s, usa || hecho ? -(+(m.x.abre ?? 0.8)) : 0, 120, 12, dt)); }
     }
   }
+}
+// Las palancas que se mantienen (tapa, lastre, la del gemelo): van con tu pulso, de donde están a donde quedan, y la mano en el puño. Si tira otro, se le ve forcejear con ella
+const PULSO = { tapa: (e, s) => !s.tapa, lastre: (e) => e.r?.lastre, palanca: (e) => e.r?.pal };
+function palanca(m, hecha, vuelve, e, yo, dt) {
+  const mia = yo && yo.esfuerzo > 0 && yo.apunta?.id === m.id, otro = !mia && (e.jugadores || []).some((j) => j.usando === m.id), h = mia ? yo.esfuerzo : otro ? 0.4 + 0.25 * Math.sin((e.t || 0) * 5) : 0, x = hecha ? (vuelve ? 1 - h : 1) : h;
+  if (!m.ya) { m.ya = true; m.s.x = x; } gira(m, 'z', (vuelve ? 1 : -1) * +(m.x.abre ?? 0.8) * muelle(m.s, x, 220, 24, dt)); if (!mia) return;
+  m.o.updateWorldMatrix(true, true); if (!m.puno) { const B = new THREE.Box3(), I = m.o.matrixWorld.clone().invert(); m.o.traverse((o) => { if (!o.isMesh) return; o.geometry.boundingBox || o.geometry.computeBoundingBox(); B.union(o.geometry.boundingBox.clone().applyMatrix4(o === m.o ? new THREE.Matrix4() : I.clone().multiply(o.matrixWorld))); });
+    const t = B.getSize(new THREE.Vector3()), c = B.getCenter(new THREE.Vector3()), k = t.x > t.y && t.x > t.z ? 'x' : t.y > t.z ? 'y' : 'z'; m.puno = c; m.puno[k] += (Math.abs(B.max[k]) > Math.abs(B.min[k]) ? 0.42 : -0.42) * t[k]; }
+  const p = m.o.localToWorld(V.copy(m.puno)); yo.mango = { x: p.x, y: p.y, z: p.z };
+}
+// por dónde se agarra el volante de la puerta que se está moviendo: el de este lado, y la mano lo acompaña un cuarto de vuelta
+const C = new THREE.Vector3(); function llanta(P, yo) {
+  let m = null, d = 9; for (const o of P.volantes) { o.o.getWorldPosition(C); const l = Math.hypot(C.x - yo.x, C.z - yo.z); if (l < d) { d = l; m = o; } } if (!m) return null;
+  if (!m.r) { m.o.traverse((h) => { if (h.isMesh) { h.geometry.boundingBox || h.geometry.computeBoundingBox(); const b = h.geometry.boundingBox; m.r = Math.max(m.r || 0, b.max.y); } }); m.r = lim((m.r || 0.15) * 0.92, 0.08, 0.24); }
+  const a = 2.5 + 1.3 * lim(P.vol / 2.4, 0, 1); C.set(0, Math.cos(a) * m.r, Math.sin(a) * m.r).applyQuaternion(m.q0).add(m.o.position); m.o.parent.updateWorldMatrix(true, false); m.o.parent.localToWorld(C); return { x: C.x, y: C.y, z: C.z, puerta: true };
 }
 // Las palancas del cuadro de energía: caídas hacia ti, sin dar; subidas y metidas entre sus contactos, dadas (la del motor, con una muesca en medio). La que tienes en la mano va con tu pulso,
 // y deja en yo.mango dónde está su puño para que la mano vaya con ella. Encima, un piloto que se enciende al dar

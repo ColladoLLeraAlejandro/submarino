@@ -32,7 +32,7 @@ export function crear({ sem = 1, nombres = ['Uno'], trajes = [], modo = 'partida
   const cerca = (dx, dz) => { const q = sitioLibre(m, null, pe.x + dx, pe.z + dz, 0.2, 2.5) || pe; return { x: red(q.x), z: red(q.z) }; };
   nuevoObjeto(e, { tipo: 'parche', peso: 0.1, ...cerca(-0.3, 0.5) }); nuevoObjeto(e, { tipo: 'parche', peso: 0.1, ...cerca(-0.6, 0.7) }); nuevoObjeto(e, { tipo: 'extintor', peso: 0.3, ...cerca(-0.2, -0.6) }); nuevoObjeto(e, { tipo: 'chatarra', peso: 0.1, ...cerca(-0.8, 0.1) });
   if (modo === 'noche') empiezaNoche(e, mapas);
-  empiezaTramo(e, modo === 'aprender' ? 0 : 1); if (modo === 'aprender') { e.r.ap = 0; e.r.tav = 1e9; e.r.tim = 1e9; e.objetivo = { id: 'a-timon', hecho: 0, total: 1 }; }
+  empiezaTramo(e, modo === 'aprender' ? 0 : 1); if (modo === 'aprender') { e.sub.tapa = true; e.r.ap = 0; e.r.tav = 1e9; e.r.tim = 1e9; e.objetivo = { id: 'a-timon', hecho: 0, total: 1 }; }
   return e;
 }
 

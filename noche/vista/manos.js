@@ -73,19 +73,21 @@ export async function crearManos(cargar, camara) {
     const est = j.estado, S = estado; grupo.visible = est !== 'perdido' && e.fase !== 'fin'; dt = Math.min(dt, 0.1);
     // sucesos: una vez cada uno
     for (const s of e.sucesos || []) { if (s.n <= vistos.n) continue; const viejo = vistos.n < 0; vistos.n = Math.max(vistos.n, s.n); if (viejo) continue;
-      if (s.tipo === 'coge' && s.i === yo.i) gesto('coger'); else if (s.tipo === 'suelta' && s.i === yo.i) gesto(s.fuerte ? 'tirar' : 'coger'); else if (s.tipo === 'toc' && s.i === yo.i) gesto('toc'); else if (s.tipo === 'tira' && s.i === yo.i) gesto('tirar'); else if (s.tipo === 'puerta' && s.lugar === yo.lugar && s.id !== 'tapa') { const de = s.i ?? s.de; if (de === yo.i || (de == null && s.x == null && mirando(e, yo, s.id))) gesto('puerta'); } }
+      if (s.tipo === 'coge' && s.i === yo.i) gesto('coger'); else if (s.tipo === 'suelta' && s.i === yo.i) gesto(s.fuerte ? 'tirar' : 'coger'); else if (s.tipo === 'toc' && s.i === yo.i) gesto('toc'); else if (s.tipo === 'tira' && s.i === yo.i) gesto('tirar'); else if (s.tipo === 'puerta' && s.lugar === yo.lugar && s.id !== 'tapa') { const de = s.i ?? s.de; if (de === yo.i || (de == null && s.x == null && mirando(e, yo, s.id))) { if (!yo.mango?.puerta) gesto('puerta'); } } }
     // qué toca
     const usa = yo.usando ?? j.usando, ob = j.lleva && e.objetos?.find((o) => o.id === j.lleva), fi = ob ? FICHA[claseDe(ob)] || {} : null; let i = 'libre', d = 'libreD', t = null, vel = 1, fijo = null, quiereUtil = null;
     if (j.linterna) { d = 'linterna'; quiereUtil = 'linterna'; }
     if (ob) { if (ob.tipo === 'arpon') { i = d = 'arpon'; quiereUtil = null; } else if (fi.dos) { i = d = 'pesado'; quiereUtil = null; } else i = 'ligero'; }
     const gat = yo.postura === 'gatas'; if (gat && !fi?.dos) { i = d = 'gatas'; vel = yo.andando ? lim((yo.vel || 1) / 1, 0.4, 1.6) : 0; quiereUtil = null; }
     if (est === 'escondido' || yo.escondido) { i = 'taparse'; d = j.linterna ? 'linterna' : 'abajo'; }
-    if (usa != null) {
+    if (usa != null && !yo.mango) {
       const ay = /^(jugador:)?\d+$/.test(String(usa)) || String(usa).startsWith('rescat'); let n = ay ? 'rescatar' : USO[tipoCosa(yo.lugar, usa)]; const av = e.averias?.find((a) => a.cosa === usa); if (av) n = av.tipo === 'fuego' ? (ob?.tipo === 'extintor' ? 'extintor' : 'golpear') : av.tipo === 'agua' ? 'tapar' : 'soldar'; if (/^(coger|boton|palanca)$/.test(n) && fi?.dos) n = null;
       if (n === 'volante') { const tt = tipoCosa(yo.lugar, usa) === 'timon' ? e.sub?.timon : e.sub?.planos; fijo = 1 - lim(tt || 0, -1, 1) * 0.98; i = d = n; quiereUtil = null; }
       else if (n === 'golpear') { d = n; quiereUtil = 'martillo'; } else if (n && DOS.has(n)) { i = d = n; quiereUtil = n === 'soldar' ? 'soplete' : null; } else if (n) { if (I.libre() && S.ult <= 0) { I.pon(n, { una: true }); S.ult = I.act.getClip().duration + 0.12; } }
     }
-    const mango = yo.puesto?.tipo === 'energia' && est === 'vivo' ? yo.mango : null; if (mango) { i = 'ligero'; if (d !== 'linterna') { d = 'abajo'; quiereUtil = null; } }   // la izquierda, en el puño de la palanca; la linterna sigue en la otra
+    let mango = est === 'vivo' && !fi?.dos ? yo.mango : null; if (mango?.puerta) { camara.worldToLocal(v.set(mango.x, mango.y, mango.z)); if (v.z > -0.3 || Math.abs(v.x) > -v.z * 1.25 || Math.abs(v.y) > -v.z * 0.9) mango = null; }   // si la puerta queda a un lado o detrás, no se retuerce el brazo
+     if (mango) { i = 'ligero'; if (d !== 'linterna') { d = 'abajo'; quiereUtil = null; } }   // la izquierda, en el puño de la palanca; la linterna sigue en la otra
+    if (usa == null && yo.esfuerzo > 0 && yo.apunta?.tipo === 'objeto' && !ob && est === 'vivo') { i = d = 'valvula'; quiereUtil = null; }   // desatornillar la batería: las dos manos en ella
     if (rescatando(e, yo.i)) { i = d = 'rescatar'; quiereUtil = null; }
     if (est === 'cogido') { i = d = e.eco?.estado === 'arrastra' ? 'arrastrado' : 'agarrado'; quiereUtil = null; } if (est === 'capullo') { i = d = 'capullo'; vel = 0.7 + 0.8 * (j.voz || 0); quiereUtil = null; }
     S.ult -= dt;
@@ -118,7 +120,7 @@ export async function crearManos(cargar, camara) {
     { const h = (b) => !b.nombre || /^(linterna|libre|libreD)$/.test(b.nombre), r = h(I) && h(D) ? 1 : 0; S.rep = (S.rep ?? 1) + (r - (S.rep ?? 1)) * suave(r ? 4 : 9, dt); raiz.position.y -= 0.098 * S.rep; raiz.position.z -= 0.13 * S.rep; raiz.position.x += 0.035 * S.rep; }
     llevado.visible = !mango; uEsc.value = Math.tan(THREE.MathUtils.degToRad(camara.fov / 2)) / Math.tan(THREE.MathUtils.degToRad(CAMPO / 2)); grupo.updateMatrixWorld(true);
     // el puño, pegado al mango: se lleva el brazo entero hasta que, visto por el objetivo de las manos, caiga donde se ve el mango
-    S.ag = lim((S.ag || 0) + (mango ? dt / 0.28 : -dt / 0.22), 0, 1); if (S.ag > 0) {
+    S.ag = lim((S.ag || 0) + (mango ? dt / (mango.puerta ? 0.15 : 0.28) : -dt / 0.22), 0, 1); if (S.ag > 0) {
       S.des ||= new V3(); if (mango) { const pv = camara.worldToLocal(palmaDe(I, new V3())), tv = camara.worldToLocal(new V3(mango.x, mango.y, mango.z)), z = pv.z - (LEJOS - (S.pz || 0)), r = -z / Math.max(0.2, -tv.z) / uEsc.value; v.set(tv.x * r - pv.x, tv.y * r - pv.y, z - pv.z).applyQuaternion(cq); const a0 = hombro.parent.worldToLocal(new V3()), a1 = hombro.parent.worldToLocal(v.clone()); S.meta = a1.sub(a0).add(S.des); }
       const w = S.ag * S.ag * (3 - 2 * S.ag), nue = S.meta.clone().multiplyScalar(mango ? 1 : w); if (mango && S.ag < 1) nue.multiplyScalar(w); hombro.position.add(nue).sub(S.des); S.des.copy(nue); S.pz = LEJOS * w; grupo.updateMatrixWorld(true);
     } else if (S.des) { hombro.position.sub(S.des); S.des = null; S.pz = 0; }
