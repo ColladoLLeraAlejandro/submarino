@@ -1,0 +1,652 @@
+{
+ "intro": {
+  "dura": 22,
+  "momentos": [
+   {
+    "t": 0,
+    "nombre": "mar_noche",
+    "que": "Marejada de noche, viento y lluvia. Sin música. El motor de la grúa, lejos"
+   },
+   {
+    "t": 1.6,
+    "nombre": "cable_tenso",
+    "que": "Un cable de acero que se queja bajo muchas toneladas"
+   },
+   {
+    "t": 3.6,
+    "nombre": "lluvia_cristal",
+    "que": "Corte a la cúpula: lluvia sobre cristal grueso, zumbido eléctrico dentro, el casco cruje al mecerse"
+   },
+   {
+    "t": 6.8,
+    "nombre": "escotilla_empieza",
+    "que": "Desde dentro del tronco: fuera, mar y lluvia; la bisagra chirría"
+   },
+   {
+    "t": 8.5,
+    "nombre": "escotilla_golpe",
+    "que": "La tapa cae: golpe enorme y TODO lo de fuera se calla de golpe"
+   },
+   {
+    "t": 8.65,
+    "nombre": "volante",
+    "que": "El volante gira, goma que aprieta. Se oye respirar"
+   },
+   {
+    "t": 9.3,
+    "nombre": "grua_suelta",
+    "que": "Fuera otra vez, de golpe: el freno del cabrestante"
+   },
+   {
+    "t": 10.7,
+    "nombre": "golpe_agua",
+    "que": "El casco pega en el mar. El golpe más fuerte de la secuencia"
+   },
+   {
+    "t": 12,
+    "nombre": "bajo_el_agua",
+    "que": "El mundo se vuelve sordo, burbujas. Debajo, un hueco enorme: un grave que casi no se oye"
+   },
+   {
+    "t": 16.15,
+    "nombre": "faros",
+    "que": "Los faros se encienden, un clac con zumbido"
+   },
+   {
+    "t": 16.4,
+    "nombre": "titulo",
+    "que": "El título: una sola nota grave de casco, larga"
+   },
+   {
+    "t": 19.6,
+    "nombre": "dentro",
+    "que": "Dentro del puente: aire, goteo, motor al ralentí"
+   },
+   {
+    "t": 22,
+    "nombre": "fin",
+    "que": ""
+   }
+  ]
+ },
+ "atraca:carmela": {
+  "dura": 7.6,
+  "momentos": [
+   {
+    "t": 0,
+    "nombre": "agua_quieta",
+    "que": "Fondo, silencio"
+   },
+   {
+    "t": 0.3,
+    "nombre": "motor_lejos",
+    "que": "Nuestro motor, lejos, acercándose; el foco barre la chapa"
+   },
+   {
+    "t": 2.2,
+    "nombre": "red_roce",
+    "que": "La luz llega al nombre: EL CARMELA. Un quejido de chapa del pecio"
+   },
+   {
+    "t": 6,
+    "nombre": "patin_fango",
+    "que": "El patín se posa en el fango: blando y luego hierro"
+   },
+   {
+    "t": 7.6,
+    "nombre": "fin",
+    "que": ""
+   }
+  ]
+ },
+ "atraca:cota400": {
+  "dura": 8.8,
+  "momentos": [
+   {
+    "t": 0,
+    "nombre": "zumbido_estacion",
+    "que": "Zumbido eléctrico lejano bajo el agua"
+   },
+   {
+    "t": 3,
+    "nombre": "luz_uno",
+    "que": "Clac: se apaga una luz"
+   },
+   {
+    "t": 3.7,
+    "nombre": "luz_dos",
+    "que": "Clac"
+   },
+   {
+    "t": 4.2,
+    "nombre": "luz_tres",
+    "que": "Clac"
+   },
+   {
+    "t": 5.4,
+    "nombre": "motor_lejos",
+    "que": "Nuestro motor"
+   },
+   {
+    "t": 7,
+    "nombre": "acople",
+    "que": "El casco toca: metal contra goma"
+   },
+   {
+    "t": 8.8,
+    "nombre": "fin",
+    "que": ""
+   }
+  ]
+ },
+ "atraca:gemelo": {
+  "dura": 9.6,
+  "momentos": [
+   {
+    "t": 0,
+    "nombre": "motor_lejos",
+    "que": "Nuestro motor baja de vueltas"
+   },
+   {
+    "t": 1.4,
+    "nombre": "faro_descubre",
+    "que": "Nada. Que se calle todo"
+   },
+   {
+    "t": 3.4,
+    "nombre": "mismo_casco",
+    "que": "Dos cascos crujen con el mismo quejido, uno medio segundo después del otro"
+   },
+   {
+    "t": 5.6,
+    "nombre": "cristal_cerca",
+    "que": "Zumbido de nuestros faros"
+   },
+   {
+    "t": 7.9,
+    "nombre": "parpadeo",
+    "que": "Los faros fallan un instante"
+   },
+   {
+    "t": 8.2,
+    "nombre": "silla_vacia",
+    "que": "Vuelve la luz. No subrayar"
+   },
+   {
+    "t": 9.6,
+    "nombre": "fin",
+    "que": ""
+   }
+  ]
+ },
+ "zarpa:carmela": {
+  "dura": 7.4,
+  "momentos": [
+   {
+    "t": 0,
+    "nombre": "patin_suelta",
+    "que": "El fango suelta los patines"
+   },
+   {
+    "t": 0.8,
+    "nombre": "motor_arranca",
+    "que": "El motor coge vueltas"
+   },
+   {
+    "t": 3.2,
+    "nombre": "motor_se_va",
+    "que": "El motor se aleja; queda el pecio"
+   },
+   {
+    "t": 5.4,
+    "nombre": "pegado_al_casco",
+    "que": "Uñas sobre el casco, dos veces"
+   },
+   {
+    "t": 7.4,
+    "nombre": "fin",
+    "que": ""
+   }
+  ]
+ },
+ "zarpa:cota400": {
+  "dura": 7.6,
+  "momentos": [
+   {
+    "t": 0,
+    "nombre": "helice",
+    "que": "La hélice arranca, cerca"
+   },
+   {
+    "t": 3.4,
+    "nombre": "estacion_apagon",
+    "que": "La estación se apaga entera"
+   },
+   {
+    "t": 5.2,
+    "nombre": "motor_se_va",
+    "que": "El motor se aleja"
+   },
+   {
+    "t": 7.6,
+    "nombre": "fin",
+    "que": ""
+   }
+  ]
+ },
+ "zarpa:gemelo": {
+  "dura": 6.5,
+  "momentos": [
+   {
+    "t": 0,
+    "nombre": "patin_suelta",
+    "que": "Los patines se sueltan"
+   },
+   {
+    "t": 2.6,
+    "nombre": "motor_se_va",
+    "que": "El motor se aleja"
+   },
+   {
+    "t": 6.5,
+    "nombre": "fin",
+    "que": ""
+   }
+  ]
+ },
+ "atraca:nada": {
+  "dura": 6.2,
+  "momentos": [
+   {
+    "t": 0,
+    "nombre": "agua_quieta",
+    "que": "Fondo, silencio"
+   },
+   {
+    "t": 0.3,
+    "nombre": "motor_lejos",
+    "que": "Nuestro motor, acercándose"
+   },
+   {
+    "t": 2.6,
+    "nombre": "nada_cruje",
+    "que": "Algo grande cruje, lejos. No se sabe qué"
+   },
+   {
+    "t": 4.6,
+    "nombre": "patin_fango",
+    "que": "El patín se posa: blando y luego hierro"
+   },
+   {
+    "t": 6.2,
+    "nombre": "fin",
+    "que": ""
+   }
+  ]
+ },
+ "zarpa:nada": {
+  "dura": 5.6,
+  "momentos": [
+   {
+    "t": 0,
+    "nombre": "patin_suelta",
+    "que": "El barro suelta los patines"
+   },
+   {
+    "t": 0.5,
+    "nombre": "motor_arranca",
+    "que": "El motor coge vueltas"
+   },
+   {
+    "t": 3,
+    "nombre": "motor_se_va",
+    "que": "El motor se aleja"
+   },
+   {
+    "t": 5.6,
+    "nombre": "fin",
+    "que": ""
+   }
+  ]
+ },
+ "vacio": {
+  "dura": 21,
+  "momentos": [
+   {
+    "t": 0,
+    "nombre": "calma",
+    "que": "Mar en calma, viento suave. La misma música del amanecer, más lejos"
+   },
+   {
+    "t": 5.4,
+    "nombre": "cubierta_sola",
+    "que": "Cubierta: mar, y los cascos de todos, vacíos"
+   },
+   {
+    "t": 9.8,
+    "nombre": "tocadiscos",
+    "que": "Dentro, el disco sigue"
+   },
+   {
+    "t": 11.2,
+    "nombre": "voces_dentro",
+    "que": "Vuestras voces de esta noche, tranquilas, una detrás de otra"
+   },
+   {
+    "t": 16.4,
+    "nombre": "voces_fuera",
+    "que": "Desde el agua: las voces siguen, sordas, a través del casco"
+   },
+   {
+    "t": 21,
+    "nombre": "fin",
+    "que": ""
+   }
+  ]
+ },
+ "aborda": {
+  "dura": 6,
+  "momentos": [
+   {
+    "t": 0,
+    "nombre": "pozo_calla",
+    "que": "El goteo del pozo se para"
+   },
+   {
+    "t": 0.9,
+    "nombre": "pozo_abomba",
+    "que": "El agua se abomba sin salpicar: grave, casi sin sonido"
+   },
+   {
+    "t": 2.43,
+    "nombre": "mano",
+    "que": "Una mano mojada cae en el hierro del brocal"
+   },
+   {
+    "t": 3.95,
+    "nombre": "mano_aprieta",
+    "que": "La segunda mano; el hierro se queja"
+   },
+   {
+    "t": 4.5,
+    "nombre": "tus_ojos",
+    "que": "De vuelta: tu respiración. La luz del pasillo se cae medio segundo y vuelve"
+   },
+   {
+    "t": 6,
+    "nombre": "fin",
+    "que": ""
+   }
+  ]
+ },
+ "cogido": {
+  "dura": 4.9,
+  "momentos": [
+   {
+    "t": 0,
+    "nombre": "petalos",
+    "que": "La oreja se abre: carne mojada, muy cerca"
+   },
+   {
+    "t": 0.8,
+    "nombre": "tu_voz",
+    "que": "TU PROPIA VOZ, la última frase que dijiste, al oído, mientras te escucha"
+   },
+   {
+    "t": 2.25,
+    "nombre": "tiron",
+    "que": "El tirón: golpe contra el suelo"
+   },
+   {
+    "t": 2.5,
+    "nombre": "arrastre",
+    "que": "Ropa y manos por la chapa mojada"
+   },
+   {
+    "t": 3.25,
+    "nombre": "costura",
+    "que": "La cabeza da en la junta del suelo"
+   },
+   {
+    "t": 4.05,
+    "nombre": "costura",
+    "que": "Otra vez"
+   },
+   {
+    "t": 4.6,
+    "nombre": "corte",
+    "que": "Se corta en seco"
+   },
+   {
+    "t": 4.9,
+    "nombre": "fin",
+    "que": ""
+   }
+  ]
+ },
+ "subida": {
+  "dura": 7.8,
+  "momentos": [
+   {
+    "t": 0,
+    "nombre": "pasador",
+    "que": "El pasador del lastre"
+   },
+   {
+    "t": 0.5,
+    "nombre": "lastre_cae",
+    "que": "Toneladas de hierro que caen y rascan"
+   },
+   {
+    "t": 2.5,
+    "nombre": "casco_libre",
+    "que": "El casco cruje al aligerarse"
+   },
+   {
+    "t": 4.7,
+    "nombre": "gemelo_enciende",
+    "que": "Muy abajo: el mismo clac de nuestros faros"
+   },
+   {
+    "t": 5.9,
+    "nombre": "gemelo_helice",
+    "que": "Una hélice que no es la nuestra"
+   },
+   {
+    "t": 7.8,
+    "nombre": "fin",
+    "que": ""
+   }
+  ]
+ },
+ "arriba": {
+  "dura": 33.6,
+  "momentos": [
+   {
+    "t": 0,
+    "nombre": "subiendo",
+    "que": "Burbujas y casco que se estira"
+   },
+   {
+    "t": 4.5,
+    "nombre": "rompe_superficie",
+    "que": "Rompemos la superficie; el agua cae por los costados"
+   },
+   {
+    "t": 7.4,
+    "nombre": "calma",
+    "que": "Mar en calma, viento suave"
+   },
+   {
+    "t": 9,
+    "nombre": "volante",
+    "que": "Dentro del tronco, a oscuras: el volante"
+   },
+   {
+    "t": 10.1,
+    "nombre": "escotilla_abre",
+    "que": "La goma se despega y entra el mundo: gaviotas, viento"
+   },
+   {
+    "t": 12.8,
+    "nombre": "cubierta",
+    "que": "Cubierta: mar, ropa mojada, respiraciones. Nadie habla"
+   },
+   {
+    "t": 17.6,
+    "nombre": "el_que_falta",
+    "que": "Solo viento"
+   },
+   {
+    "t": 21.8,
+    "nombre": "radio_ruido",
+    "que": "La radio, sola: portadora y siseo"
+   },
+   {
+    "t": 24,
+    "nombre": "radio_voz",
+    "que": "Por la radio, la voz de alguien que está en cubierta callado (datos.de = índice del jugador)"
+   },
+   {
+    "t": 27.4,
+    "nombre": "gira_cabeza",
+    "que": "Nada. Silencio total"
+   },
+   {
+    "t": 29,
+    "nombre": "radio_voz",
+    "que": "La misma frase, idéntica"
+   },
+   {
+    "t": 32.2,
+    "nombre": "corte",
+    "que": "Se corta en seco"
+   },
+   {
+    "t": 33.6,
+    "nombre": "fin",
+    "que": ""
+   }
+  ]
+ },
+ "cogidos": {
+  "dura": 13,
+  "momentos": [
+   {
+    "t": 0,
+    "nombre": "tocadiscos",
+    "que": "El tocadiscos sigue sonando en el camarote vacío"
+   },
+   {
+    "t": 3,
+    "nombre": "puente_vacio",
+    "que": "El puente vacío: el timón se mueve solo"
+   },
+   {
+    "t": 5.6,
+    "nombre": "interfono_voz",
+    "que": "Por el interfono, vuestras voces, tranquilas, una detrás de otra"
+   },
+   {
+    "t": 8.4,
+    "nombre": "fuera",
+    "que": "Fuera: las voces siguen, sordas, a través del casco"
+   },
+   {
+    "t": 12.2,
+    "nombre": "luces_fuera",
+    "que": "Se apaga la última luz. Las voces no paran"
+   },
+   {
+    "t": 13,
+    "nombre": "fin",
+    "que": ""
+   }
+  ]
+ },
+ "casco": {
+  "dura": 13,
+  "momentos": [
+   {
+    "t": 0,
+    "nombre": "casco_gime",
+    "que": "El casco gime"
+   },
+   {
+    "t": 1.8,
+    "nombre": "remache",
+    "que": "Un remache"
+   },
+   {
+    "t": 3,
+    "nombre": "remache",
+    "que": "Dos remaches"
+   },
+   {
+    "t": 4.4,
+    "nombre": "silencio",
+    "que": "Silencio absoluto"
+   },
+   {
+    "t": 5.2,
+    "nombre": "implosion",
+    "que": "La implosión: un solo golpe, sin cola"
+   },
+   {
+    "t": 6.2,
+    "nombre": "nada",
+    "que": "Nada. Zumbido de oídos"
+   },
+   {
+    "t": 8.5,
+    "nombre": "cartas",
+    "que": "Las cartas de la mesa bajan despacio"
+   },
+   {
+    "t": 13,
+    "nombre": "fin",
+    "que": ""
+   }
+  ]
+ },
+ "agua": {
+  "dura": 14,
+  "momentos": [
+   {
+    "t": 0,
+    "nombre": "agua_sube",
+    "que": "El agua ha llegado al pecho; todo flota y golpea"
+   },
+   {
+    "t": 4,
+    "nombre": "ultimo_aire",
+    "que": "Bocanadas junto al techo"
+   },
+   {
+    "t": 6.2,
+    "nombre": "bajo_el_agua",
+    "que": "La cabeza se hunde: sordo"
+   },
+   {
+    "t": 8.4,
+    "nombre": "luz_muere",
+    "que": "El tubo zumba bajo el agua y muere"
+   },
+   {
+    "t": 9.4,
+    "nombre": "fuera",
+    "que": "Fuera, posado en el fondo: un crujido largo"
+   },
+   {
+    "t": 12.4,
+    "nombre": "ultima_burbuja",
+    "que": "Una burbuja"
+   },
+   {
+    "t": 14,
+    "nombre": "fin",
+    "que": ""
+   }
+  ]
+ }
+}
