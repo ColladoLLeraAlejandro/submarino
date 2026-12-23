@@ -103,7 +103,10 @@ function pasoAprender(e, dt, mapas) {
   else if (id === 'baterias') { h = r.entr; total = 2; ya = r.ap === 8 ? r.entr >= 1 : r.entr >= 2; }
   else if (id === 'a-esconder') {
     if (e.eco.lugar === 'fuera' && r.k !== 9 && j.lugar === 'carmela') { r.k = 9; const l = mapas.carmela.entradas.slice().sort((a, b) => dist(b, j) - dist(a, j)); entraEco(e, mapas, 'carmela', l[0]); r.eco.calma = e.t + 8; }
-    r.ok3 = j.estado === 'escondido' ? (r.ok3 || 0) + dt : r.ok3 || 0; ya = r.ok3 > 5; if (ya && e.eco.lugar !== 'fuera') { e.eco.meta = null; cambia(e, 'huye'); }
+    r.ok3 = j.estado === 'escondido' ? (r.ok3 || 0) + dt : r.ok3 || 0;
+    // viene a rondar el escondite, para que se note de qué te escondes; ahí, en la lección, no te saca. Se pasa cuando ha estado encima un momento, o si tarda demasiado
+    if (j.estado === 'escondido' && e.eco.lugar === j.lugar) { r.eco.calma = Math.max(r.eco.calma || 0, e.t + 6); const d = dist(e.eco, j); if (e.eco.estado === 'ronda' && d > 2) e.eco.meta = { x: j.x, z: j.z }; if (d < 3.2) r.ok4 = (r.ok4 || 0) + dt; }
+    ya = r.ok3 > 5 && (r.ok4 > 3 || r.ok3 > 30); if (ya && e.eco.lugar !== 'fuera') { e.eco.meta = null; cambia(e, 'huye'); }
   } else if (id === 'volver') { if (!r.toc9) r.toc9 = 1; ya = j.lugar === 'sub'; } else if (id === 'zarpar') ya = false;
   if (ya && r.ap < LECCION.length - 1) r.ap++;
   if (j.estado === 'capullo' && e.t > j.hasta - TIEMPO.capullo + 4) { libera(e, 0, 0, mapas); if (e.eco.lugar !== 'fuera') { e.eco.meta = null; cambia(e, 'huye'); } }

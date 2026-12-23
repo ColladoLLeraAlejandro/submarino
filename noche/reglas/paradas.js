@@ -118,6 +118,6 @@ export const TEXTO = {
   estante: 'Está a bordo: dejadlo en el estante', abretapa: 'Abrid la tapa: palanca del pozo', botellas: 'Traed las botellas de aire', decidir: 'Tirad el corazón, o aguantad', caida: '',
   baliza: 'Seguid la baliza', silencio: 'Silencio: que se suelte', echar: 'Llevadlo al pozo con ruido', tapa: '¡Cerrad la tapa!', baterias: 'Traed las baterías', generador: 'Arrancad el generador', cintas: 'Traed la cinta y la batería',
   palanca: 'Soltad la palanca', corazon: 'Arrancad el corazón', huir: 'Al barco con el corazón', rescatar: 'Abrid el capullo', volver: 'Volved al barco', caja: 'Volved, o forzad la caja', mejora: 'Elegid una mejora', zarpar: 'Zarpad desde el timón', lastre: 'Soltad el lastre', espantar: 'Un ping: que se suelte', subir: 'Arriba', fin: '',
-  'a-timon': 'Siéntate al timón', 'a-ping': 'Lanza un ping', 'a-rumbo': 'Pon rumbo a la baliza', 'a-averia': 'Tapa la vía de agua', 'a-energia': 'Enciende la bomba', 'a-agacha': 'Agáchate y anda sin ruido', 'a-esconder': 'Escóndete', 'a-tapa': 'Abre la tapa del pozo', 'a-bajar': 'Baja por el pozo',
+  'a-timon': 'Siéntate al timón', 'a-ping': 'Lanza un ping', 'a-rumbo': 'Pon rumbo a la baliza', 'a-averia': 'Tapa la vía de agua', 'a-energia': 'Enciende la bomba', 'a-agacha': 'Agáchate y anda sin ruido', 'a-esconder': 'Viene algo. Escóndete y no te muevas', 'a-tapa': 'Abre la tapa del pozo', 'a-bajar': 'Baja por el pozo',
 };
 export function textoObjetivo(e) { const o = e.objetivo, t = TEXTO[o.id] ?? ''; return o.total > 1 && o.total < 10 ? `${t} (${o.hecho}/${o.total})` : t; }

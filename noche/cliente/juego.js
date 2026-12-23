@@ -44,7 +44,7 @@ export async function empezar(q) {
   const negro = N.crearNegro(), gente = N.crearGente(), listosSala = crearListos(), marcha = crearMarcha(); let medida = null;
   const pant = crearPantallas(raiz, ac); pant.cargando(0);
   const cambiaURL = (o) => { const u = new URL(location.href); for (const [k, v] of Object.entries(o)) v ? u.searchParams.set(k, v) : u.searchParams.delete(k); return u; };
-  function arrancaSonido() { try { contexto ??= new AudioContext(); contexto.resume?.(); Promise.resolve(sonido?.arrancar?.(contexto)).then(volumenes).catch((err) => console.warn('[cliente] sonido', err)); } catch (err) { console.warn('[cliente] sin sonido', err); } }
+  function arrancaSonido() { try { contexto ??= new AudioContext({ latencyHint: 0.016 });   /* con el margen mínimo (5,8 ms), si el aparato se atasca 8 ms el sonido petardea; con este no, a cambio de unos 24 ms más de retraso */ contexto.resume?.(); Promise.resolve(sonido?.arrancar?.(contexto)).then(volumenes).catch((err) => console.warn('[cliente] sonido', err)); } catch (err) { console.warn('[cliente] sin sonido', err); } }
   const volumenes = () => { sonido?.volumen?.('todo', ajustes.volumen); sonido?.volumen?.('voces', ajustes.voces); };
   alAjustar((k) => { if (k === 'volumen' || k === 'voces') volumenes(); });
 

@@ -9,7 +9,7 @@ export function crearSonido() {
   function arrancar(ctx, op = {}) {
     if (marcha) { X?.ctx.resume?.()?.catch?.(() => {}); return marcha; }
     return (marcha = (async () => {
-      const cx = ctx || new AudioContext(); if (cx.state === 'suspended' && cx.resume && !op.fijo) { cx.resume().catch(() => {}); const d = () => cx.state !== 'running' && cx.resume().catch(() => {}); addEventListener('pointerdown', d); addEventListener('keydown', d); }
+      const cx = ctx || new AudioContext({ latencyHint: 0.016 }); if (cx.state === 'suspended' && cx.resume && !op.fijo) { cx.resume().catch(() => {}); const d = () => cx.state !== 'running' && cx.resume().catch(() => {}); addEventListener('pointerdown', d); addEventListener('keydown', d); }
       const mapas = op.mapas || await mapasDe(), muestras = crearMuestras(cx), x = crearMezcla(cx, muestras, crearEspacio(mapas)); Object.assign(x, { espacioMapas: mapas, muestras, pideTanda: (g) => muestras.tanda(g) });
       C = crearCuerpo(x); E = crearEco(x); B = crearBarco(x); H = crearEscucha(x); M = crearMusica(x); S = crearSucesos(x, { voces, barco: B, musica: M, escucha: H, T }); K = crearCineSonido(x, { voces, musica: M, noche: S.noche }); X = x; for (const k in vol) X.volumen(k, vol[k]); callar(mudo); const v = voces.montar(X, op); await muestras.tanda('base'); await v; if (!op.fijo) { muestras.pone(hace(pant), performance.now() / 1000); guarda = setInterval(() => { try { muestras.pone(hace(pant, eU, yoU, yoU?.puesto?.tipo === 'escucha'), performance.now() / 1000); } catch (err) { console.warn('[sonido]', err); } }, 1000); }
       if (!op.fijo) reloj = setInterval(() => { if (pant !== 'juego' || performance.now() - ultimo > 400) quieto(.05); }, 50);   // en el menú nadie llama a pintar
