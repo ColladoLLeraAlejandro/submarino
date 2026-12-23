@@ -208,10 +208,11 @@ export function queHace(e, i, q, mapas) {
     case 'lastre': return e.fase === 'subida' ? esf('Soltar lastre', u, c.id, HOLD.lastre, !r.lastre) : null; case 'interfono': return h('Llamar', u, 0, !r.timb);
     case 'generador': return r.gen || e.noche?.vuelta ? null : esf('Arrancar', u, c.id, HOLD.generador); case 'palanca': return r.pal ? null : esf('Soltar la palanca', u, c.id, HOLD.palanca);
     case 'caja': { const p = e.puertas[j.lugar].caja; return !p || p.abierta || e.noche?.vuelta ? null : { ...h(entregado(e) ? 'Forzar la caja' : 'Antes, lo pedido', u, red(HOLD.caja * (1 - p.golpe)), entregado(e) && !j.lleva), hecho: p.golpe }; }
+    case 'camara': return j.lugar === 'perla' && !abierta(e) ? h('Dos cerraduras', null, 0, false) : null;
     case 'cerradura': { const p = e.puertas[j.lugar][c.id]; return !p || abierta(e) ? null : p.hasta > e.t ? h('Girada', null, 0, false) : p.puesta ? h('Girar la llave', u) : h(objeto(e, j.lleva)?.tipo === 'llave' ? 'Meter la llave' : 'Falta la llave', u, 0, objeto(e, j.lleva)?.tipo === 'llave'); }
     case 'gramola': return h(r.gram > e.t ? 'Parar la gramola' : 'Darle cuerda', u);
     case 'nervio': { const p = e.puertas[j.lugar][c.id]; return !p || p.abierta ? null : h('Cortar', u, red(falta(e, p)), !(j.lleva && objeto(e, j.lleva).peso > 0.6)); }
-    case 'cinta': return r.sacado || e.noche?.vuelta ? null : esf('Sacar la cinta', u, c.id, HOLD.cinta, r.gen && !j.lleva); case 'corazon': return r.sacado ? null : esf('Arrancar el corazón', u, c.id, HOLD.corazon, r.pal && !j.lleva);
+    case 'cinta': return r.sacado || e.noche?.vuelta ? null : esf(r.gen ? 'Sacar la cinta' : 'Falta el generador', u, c.id, HOLD.cinta, r.gen && !j.lleva); case 'corazon': return r.sacado ? null : esf('Arrancar el corazón', u, c.id, HOLD.corazon, r.pal && !j.lleva);
   }
   return null;
 }

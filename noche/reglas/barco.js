@@ -9,6 +9,7 @@ export const DURA = [60, 105, 110, 115, 110, 115], TOPES = { motor: 2, luces: 1,
 // La subida que va del gemelo a la segunda Cota, de noche y con tres o más: la peor del barco
 const brava = (e) => !!e.noche && !!e.r.hasta && gente(e) > 2 && !e.noche.ayuda;
 export const SUBIDA = { golpe: [0, 1.8, 4.2, 8, 6.3, 6.3, 6.3], juntas: [0, 0, 0.15, 0.4, 0.55, 0.6, 0.65], averia: [0, 0.62, 0.5, 0.42, 0.4, 0.4, 0.4], vuelve: [0, 20, 15, 9, 8, 8, 8] };
+const SECO = 40;   // en la noche no se zarpa con menos batería: entre la segunda y la última parada nada la carga, y sin ella no hay bomba
 export const energiaMax = (e) => (e.sub.bateria > 0 ? 3 : 1);
 export const quemado = (e, k) => e.averias.some((a) => a.tipo === 'chispa' && a.quema === k);
 export function repartir(e, k, v) {
@@ -21,13 +22,13 @@ export function fosa(e, avance = e.sub.avance) { const a = avance * 9, s = (e.se
 const PROFES = (e) => (e.noche ? PROF[e.noche.plan[e.noche.n - 2]] : [0, 0, PROF.carmela, PROF.cota400][e.tramo]) || 0;
 
 export function empiezaTramo(e, n) {
-  e.tramo = n; e.fase = 'bajada'; e.parada = null; const s = e.sub; s.avance = 0; s.meta = n ? PROF[destino(e)] : 40; if (e.noche) { s.casco = Math.max(s.casco, 60); s.agua = Math.min(s.agua, 25); s.tapa = true; } s.vel = 0; s.desvio = 0; s.rumbo = 0; s.timon = 0; s.planos = 0; s.baliza = 0;
+  e.tramo = n; e.fase = 'bajada'; e.parada = null; const s = e.sub; s.avance = 0; s.meta = n ? PROF[destino(e)] : 40; if (e.noche) { s.casco = Math.max(s.casco, 60); s.agua = Math.min(s.agua, 25); s.bateria = Math.max(s.bateria, SECO); s.tapa = true; } s.vel = 0; s.desvio = 0; s.rumbo = 0; s.timon = 0; s.planos = 0; s.baliza = 0;
   if (e.r.energia) { s.energia = { ...e.r.energia }; let q = Object.values(s.energia).reduce((a, b) => a + b, 0); for (const k of ['bomba', 'luces', 'escucha']) if (q > energiaMax(e) && s.energia[k]) { s.energia[k] = 0; q--; } } else if (s.energia.motor < 1) s.energia.motor = 1;
   Object.assign(e.r, { off: 0, atn: 0, tav: e.t + (n === 1 ? (e.noche && gente(e) > 4 ? 12 : 32) : 16), tAtn: e.t + 20, tch: 0 }); if (n === 3) e.r.abordaje = 'pendiente'; e.r.desdeB = PROFES(e);
   Object.assign(e.eco, { lugar: 'fuera', presa: null, meta: null }); if (e.eco.estado !== 'lejos') cambia(e, 'lejos');
 }
 export function empiezaSubida(e, desde = 780, hasta = 0) {
-  e.fase = 'subida'; e.parada = null; const s = e.sub; s.meta = desde; e.r.desde = desde; e.r.hasta = hasta; e.r.ff = 0; if (e.noche) e.r.abordaje = 'echado'; if (e.noche) { s.casco = Math.max(s.casco, 60); s.agua = Math.min(s.agua, 25); s.tapa = true; s.prof = desde; } s.avance = 0; s.vel = 0; s.desvio = 0; s.rumbo = 0; s.timon = 0; s.planos = 0; s.trim = 0; s.energia = { motor: 1, luces: 0, bomba: 1, escucha: 0 }; e.r.lastre = false; e.r.hol = e.noche ? Math.min(e.r.hol || 0, 0.3) : e.r.hol; e.r.trabas = e.noche ? (hasta ? [desde - (desde - hasta) * 0.45] : [desde * 0.7]) : gente(e) > 2 ? [600, 400, 180] : [520, 240]; e.r.off = 0; e.r.atn = 0; e.r.tav = e.t + 10; e.r.tch = 0; e.r.tsub = e.t + entre(e, 14, 20);
+  e.fase = 'subida'; e.parada = null; const s = e.sub; s.meta = desde; e.r.desde = desde; e.r.hasta = hasta; e.r.ff = 0; if (e.noche) e.r.abordaje = 'echado'; if (e.noche) { s.casco = Math.max(s.casco, 60); s.agua = Math.min(s.agua, 25); s.bateria = Math.max(s.bateria, SECO); s.tapa = true; s.prof = desde; } s.avance = 0; s.vel = 0; s.desvio = 0; s.rumbo = 0; s.timon = 0; s.planos = 0; s.trim = 0; s.energia = { motor: 1, luces: 0, bomba: 1, escucha: 0 }; e.r.lastre = false; e.r.hol = e.noche ? Math.min(e.r.hol || 0, 0.3) : e.r.hol; e.r.trabas = e.noche ? (hasta ? [desde - (desde - hasta) * 0.45] : [desde * 0.7]) : gente(e) > 2 ? [600, 400, 180] : [520, 240]; e.r.off = 0; e.r.atn = 0; e.r.tav = e.t + 10; e.r.tch = 0; e.r.tsub = e.t + entre(e, 14, 20);
   Object.assign(e.eco, { lugar: 'fuera', presa: null, meta: null, u: 0.9 }); cambia(e, 'lejos');
 }
 export function danar(e, n) { const s = e.sub; n *= ayu(e, 'dano'); if (e.modo === 'aprender') { s.casco = Math.max(40, s.casco - n * 0.4); return; } s.casco = Math.max(0, s.casco - n); }

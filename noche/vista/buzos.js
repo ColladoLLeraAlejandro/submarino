@@ -9,10 +9,10 @@ export const COLORES = ['#9a3f25', '#b98a2f', '#4f9484', '#cfc6ac', '#46618f', '
 // Seis trajes con cuatro cascos y cuatro bultos: el Añil lleva el casco del 1 y el bulto del 3; el Berenjena, el casco del 2 y el bulto del 0. El casco de esos dos va pintado, para que no se confundan con su dueño.
 export const CASCO = [0, 1, 2, 3, 1, 2], BULTO = [0, 1, 2, 3, 3, 0], ESMALTE = [null, null, null, null, [0.62, 0.86, 1.55], [1.30, 0.66, 1.12]], trajeDe = (t) => (((t | 0) % 6) + 6) % 6;
 export const esSuyo = (clase, n, traje) => +n === (clase === 'extra' ? BULTO : CASCO)[trajeDe(traje)];
-// Ficha de cada objeto de objetos.glb: dos = pide las dos manos; asa = altura por la que se coge; radio para que no se clave en el pecho; giro al llevarlo.
+// Ficha de cada objeto de objetos.glb: dos = pide las dos manos; asa = altura por la que se coge; radio para que no se clave en el pecho; giro al llevarlo; baja y lado, lo que se aparta del centro en primera persona (manos.js).
 export const FICHA = {
-  bateria: { dos: 1, asa: 0.27, fondo: 0.02, giro: Math.PI / 2 }, corazon: { dos: 1, asa: 0.20, fondo: 0.06 }, cinta: { asa: 0.03, giro: 0.5 }, parche: { dos: 1, asa: 0.10, giro: Math.PI / 2, fondo: 0.03 }, extintor: { asa: 0.40 }, campana: { asa: 0.33 }, arpon: { mano: [0, 0, 0] },
-  caja_musica: { asa: 0.02 }, protesis: { asa: 0.05 }, sextante: { asa: 0.10 }, busto: { dos: 1, asa: 0.16, fondo: 0.03 }, maquina: { dos: 1, asa: 0.06, fondo: 0.05, giro: Math.PI }, cronometro: { asa: 0.02 }, acordeon: { dos: 1, asa: 0.15, fondo: 0.03, giro: Math.PI / 2 }, muneca: { asa: 0.12 }, botella_barco: { asa: 0.05 }, telegrafo: { dos: 1, asa: 0.32, fondo: 0.03 }, lampara: { asa: 0.33 }, jaula: { asa: 0.42 },
+  bateria: { dos: 1, asa: 0.27, fondo: 0.02, giro: Math.PI / 2 }, corazon: { dos: 1, asa: 0.20, fondo: 0.06 }, cinta: { asa: 0.03, giro: 0.5 }, parche: { dos: 1, baja: 0.12, asa: 0.10, giro: Math.PI / 2, fondo: 0.03 }, extintor: { asa: 0.40 }, campana: { asa: 0.33 }, arpon: { mano: [0, 0, 0] },
+  caja_musica: { asa: 0.02, giro: Math.PI, lado: 0.03 }, protesis: { asa: 0.05 }, sextante: { asa: 0.10 }, busto: { dos: 1, baja: 0.085, asa: 0.16, fondo: 0.03 }, maquina: { dos: 1, baja: 0.07, asa: 0.06, fondo: 0.05, giro: Math.PI }, cronometro: { asa: 0.02, giro: Math.PI, lado: 0.03 }, acordeon: { dos: 1, asa: 0.15, fondo: 0.03, giro: Math.PI / 2 }, muneca: { asa: 0.12 }, botella_barco: { asa: 0.05 }, telegrafo: { dos: 1, asa: 0.32, fondo: 0.03 }, lampara: { asa: 0.33 }, jaula: { asa: 0.42 },
   linterna: {}, martillo: {}, soplete: {}, ...FICHAS,
 };
 const PESADA = ['busto', 'telegrafo', 'maquina', 'acordeon'], LIGERA = ['caja_musica', 'protesis', 'sextante', 'cronometro', 'muneca', 'botella_barco', 'lampara', 'jaula'];

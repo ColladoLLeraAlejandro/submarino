@@ -176,8 +176,11 @@ export function bot(e, i, mapas, m, nivel = 'sabe') {
     const botin = e.objetos.filter((o) => o.lugar === id && o.de == null && o.tipo === 'chatarra' && (S || m.vis[o.id])); const tope = (S ? { carmela: 190, cota400: 250, gemelo: 0, perla: 280, grieta: 200 } : { carmela: 230, cota400: 300, gemelo: 60, perla: 330, grieta: 240 })[id] * (vu ? 0 : 1) * (n < 3 ? 1.15 : 1);
     const cap = e.jugadores.map((o, k) => [o, k]).filter(([o]) => o.estado === 'capullo'); const caja = fin && e.puertas[id]?.caja && !e.puertas[id].caja.abierta && !otros('caja') && t < 420 && e.sem % 2 === 1 && (S || m.vis[id + 'caja']) ? cosaTipo(mapas, id, 'caja') : null, vamos = fin && !caja && (t > tope || !botin.length || id === 'gemelo' || (S && n === 1 && m.dentro === id));
     const vale = (o) => !otros(o.id) && !(S && n === 1 && m.dentro === id) && (o.valor >= 30 || !S), toca = !fin || !!caja || (botin.some(vale) && !(id === 'gemelo' && S && t > 200)) || (!S && t < tope && mapas[id].salas.some((s) => !m.vis[id + s.id])) || cap.some(([o]) => o.lugar === id);
+    // Lo obligatorio, a bordo pero por el suelo: alguien sube a dejarlo en el estante
+    const suelto = e.noche && e.objetivo?.id === 'estante' ? e.objetos.find((o) => o.lugar === 'sub' && o.de == null && !o.puesto && o.tipo !== 'llave' && obliga(o)) : null;
     if (enSub) {
       if (lleva && !['parche', 'extintor', 'reclamo', 'arpon', 'campana'].includes(lleva.tipo)) { O.tarea = 'entrega'; usa(cosa('estante')); return; }
+      if (suelto && !lleva && pide('estante')) { if (ir(suelto)) O.acciones.push({ t: 'coger', id: suelto.id }); return; }
       if (e.oferta && !e.votos[i] && (vamos || S || fin)) { O.tarea = 'votar'; if (ir(cosa('banco'))) O.acciones.push({ t: 'votar', id: S ? PREFIERE.find((k) => e.oferta.includes(k)) : e.oferta[Math.floor(rnd(m) * 3)] }); return; }
       if (cap.length && cap.some(([o]) => o.lugar === 'sub')) { if (rescata(cap.filter(([o]) => o.lugar === 'sub'))) return; }
       if (av && t > 5) { arregla(av); return; }
@@ -202,6 +205,7 @@ export function bot(e, i, mapas, m, nivel = 'sabe') {
     if (cap.length && !(lleva && lleva.peso > 0.6 && D < 6)) { if (rescata(cap.filter(([o]) => o.lugar === id))) return; }
     if (id === 'perla' && !fin && perla(lleva, sal)) return;
     if (lleva && lleva.tipo !== 'reclamo') { O.tarea = 'trae'; O.corre = e.r.despierto && !S; usa(sal); return; }
+    if (suelto && !lleva && pide('estante')) { usa(sal); return; }
     if (vamos) { O.tarea = 'vuelve'; m.harto = e.t + 10; O.corre = !S && rnd(m) < 0.5; usa(sal); return; }
     if (!S && !O.agacha) { if (e.t > (m.tCo || 0)) { m.tCo = e.t + 4 + rnd(m) * 5; m.co = rnd(m) < 0.22; } O.corre = !!m.co; }
     if (id === 'gemelo' && S && n === 1 && t < 40 && !(eco && dE > 9)) { const l = botin.filter((o) => o.x > 11).sort((a, b) => dist(a, j) - dist(b, j))[0]; if (l && pide(l.id)) { if (ir(l)) O.acciones.push({ t: 'coger', id: l.id }); return; } }
@@ -248,7 +252,10 @@ export function bot(e, i, mapas, m, nivel = 'sabe') {
 
 // Hace un paso entero de bot: piensa, se mueve con choques y aplica lo suyo
 export function llevarBot(e, i, mapas, m, nivel, dt) {
-  const o = bot(e, i, mapas, m, nivel), j = e.jugadores[i]; if (!j || j.fuera || e.fase === 'fin') return o; if (e.fase === 'caida') { if (e.t - e.caida.t > 4) aplicar(e, i, { t: 'seguir' }, mapas); return o; } const L = Math.hypot(o.mov.x, o.mov.z), and = L > 0.1 && j.estado === 'vivo', pos = o.corre && !o.agacha ? 'corre' : o.agacha ? 'agachado' : 'pie';
+  const o = bot(e, i, mapas, m, nivel), j = e.jugadores[i]; if (!j || j.fuera || e.fase === 'fin') return o; if (e.fase === 'caida') { if (e.t - e.caida.t > 4) aplicar(e, i, { t: 'seguir' }, mapas); return o; }
+  // Quien ha aguantado el roce se va como lo haría una persona: agachado, callado y sin meterse contra él
+  const tr = e.t - (m.roce ?? -99), c = e.eco; if (m.aguanta && tr >= 3.4 && tr < 8.5 && c.lugar === j.lugar && c.estado !== 'caza') { o.agacha = true; o.corre = false; o.voz = 0; if (Math.hypot(c.x - j.x, c.z - j.z) < 1.6 && o.mov.x * (c.x - j.x) + o.mov.z * (c.z - j.z) > 0) o.mov = { x: 0, z: 0 }; }
+  const L = Math.hypot(o.mov.x, o.mov.z), and = L > 0.1 && j.estado === 'vivo', pos = o.corre && !o.agacha ? 'corre' : o.agacha ? 'agachado' : 'pie';
   const a = { t: 'pos', lugar: j.lugar, rot: j.rot, mira: 0, postura: pos, anda: and, linterna: j.lugar !== 'sub', voz: o.voz };
   if (and) { const v = velocidad(e, i, mapas, pos) * dt; a.x = j.x + (o.mov.x / L) * v; a.z = j.z + (o.mov.z / L) * v; const q = Math.atan2(o.mov.z, o.mov.x); a.rot = j.rot + lim(giro(q - j.rot), -7 * dt, 7 * dt); }
   if (o.apunta != null) a.rot = j.rot + lim(giro(o.apunta - j.rot), -7 * dt, 7 * dt);

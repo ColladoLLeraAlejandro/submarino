@@ -5,6 +5,7 @@ import { ajustes, ajustar } from './ajustes.js';
 import { estadoMicro, pedirMicro, callar, vozAhora } from './micro.js';
 import { limpiarCodigo, limpiarNombre } from './partida.js';
 import { nodosPrevia, voces, TEXTO_VOZ } from './previa.js';
+import { nodosTeclas } from './ayudas.js';
 import { esNoche, resumen, nodosLista, cuenta, lista, OTRA_VERSION } from './noche.js';
 
 // etiqueta con hijos, sin pasar nunca texto de fuera por HTML
@@ -48,7 +49,7 @@ export function crearPantallas(raiz, ac) {
       raiz.querySelector('#aviso-sala').textContent = p.avisoVersion ? OTRA_VERSION : p.sinAnf ? `Sin noticias de ${jefe}…` : ac.red() === 0 ? 'Conectando…' : '';
     },
     ajustes(atras) { const vuelve_ = () => atras(); pon('ajustes', h('section.lado', {}, h('h2', {}, 'Ajustes'), h('.lista', {}, desliza('Volumen', 'volumen'), desliza('Voces', 'voces', 1.5), desliza('Sensibilidad', 'sensibilidad', 2.5)), h('.lista', {}, marca('Mirar invertido', 'invertir'), marca('Subtítulos de sonidos', 'subtitulos'), marca('Cámara tranquila', 'calma')), h('nav', {}, op('volver', 'Volver', vuelve_)))); vuelve = vuelve_; },
-    pausa({ solo, anfitrion, noche = null, otros = !solo }) { const m = micro(); vuelve = ac.seguir; pon('pausa', h('section.lado', {}, h('h2', {}, solo ? 'Pausa' : 'El barco no espera'), noche && nodosLista(h, noche), h('nav', {}, op('seguir', 'Seguir', ac.seguir), op('ajustes', 'Ajustes', () => P.ajustes(() => P.pausa({ solo, anfitrion, noche, otros }))), enModoDedos() ? op('ver-dedos', 'Ver los controles', ac.verDedos) : op('abrir-mando', 'Mando', () => mando.abrirPanel())), m.nodo, h('.pie', {}, op('salir', otros ? 'Salir (los demás siguen)' : 'Salir', ac.salir, { class: 'op menor' }), resultado()))); vivo = { micro: m }; },
+    pausa({ solo, anfitrion, noche = null, otros = !solo }) { const m = micro(); vuelve = ac.seguir; pon('pausa', h('section.lado', {}, h('h2', {}, solo ? 'Pausa' : 'El barco no espera'), noche && nodosLista(h, noche), h('nav', {}, op('seguir', 'Seguir', ac.seguir), op('ajustes', 'Ajustes', () => P.ajustes(() => P.pausa({ solo, anfitrion, noche, otros }))), enModoDedos() ? op('ver-dedos', 'Ver los controles', ac.verDedos) : op('abrir-mando', 'Mando', () => mando.abrirPanel())), m.nodo, h('.pie', {}, op('salir', otros ? 'Salir (los demás siguen)' : 'Salir', ac.salir, { class: 'op menor' }), resultado())), enModoDedos() ? '' : nodosTeclas(h)); vivo = { micro: m }; },
     fin(p, e) {
       if (esNoche(e)) {
         const c = cuenta(e, ac.reglas), solo = p.solo || p.sala?.jugadores.length < 2, espera = `Espera a ${p.nombreAnfitrion?.() || 'quien creó la sala'}.`;

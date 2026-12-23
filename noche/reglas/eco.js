@@ -26,6 +26,8 @@ const hondo = (e, lugar) => !!e.noche && gente(e) < 3 && (lugar === 'perla' || l
 // Un ruido cualquiera. o.calla: sin suceso (pasos y voces, que cada módulo saca del estado)
 export function ruido(e, mapas, lugar, x, z, m, de, o = {}) {
   if (!o.calla) suceso(e, 'ruido', { lugar, x, z, m, de });
+  const tras = !!e.r.eco.tras && e.t < e.r.eco.tras.fin && de === e.r.eco.tras.i; if (tras && m < 3) return false;   // recién rozado, apartarse agachado no delata
+  const alto = tras && m >= 3;
   m *= ayu(e, 'oye') * (1 + 0.15 * pres(e)) * (hondo(e, lugar) ? 0.85 : 1);
   const c = e.eco, r = e.r.eco;
   if (c.lugar === 'fuera') {
@@ -48,7 +50,7 @@ export function ruido(e, mapas, lugar, x, z, m, de, o = {}) {
   // ¿hacia dónde va lo que oye? Solo con los dos últimos ruidos
   let ax = 0, az = 0; if (antes && nuevo) { const l = dist(antes, r.u); if (l > 0.8 && l < 9) { ax = (r.u.x - antes.x) / l; az = (r.u.z - antes.z) / l; } r.dir = { x: ax, z: az }; }
   // Recién saciado viene a mirar, pero no se lanza, salvo a un estruendo
-  const harto = e.noche && e.t < (r.calma || 0) && m < 15 && c.estado !== 'caza';
+  const harto = e.noche && e.t < (r.calma || 0) && m < 15 && c.estado !== 'caza' && !alto;
   if (c.estado === 'caza' || (!harto && (cerca || r.n >= 3))) {
     if (c.estado !== 'caza' && c.estado !== 'golpea') { cambia(e, 'caza'); r.t0caza = e.t; } else if (c.estado === 'golpea' && r.luego !== 'caza') r.luego = 'caza';
     // cortar el paso: si va lejos y oye hacia dónde corre, apunta por delante
@@ -122,12 +124,14 @@ export function agarra(e, i) {
 }
 // El roce (solo en la noche): la primera vez choca contigo y se queda escuchando, cara con cara. Quieto y callado, se va; si te mueves o hablas, te coge.
 // Un ruido de otro se lo lleva. A quien ya ha rozado hace poco, lo coge sin más
-export const ROCE = { gracia: 1, dura: 3.2, olvida: 40, calma: 14 };
+export const ROCE = { gracia: 1, dura: 3.2, olvida: 40, calma: 14, tras: 5 };   // tras: lo que dura la salida, con él aún al lado
 function toca(e, i) {
   if (!e.noche) return agarra(e, i); const r = e.r.eco, z = (e.r.roz ||= {}), hace = e.t - (z[i] ?? -999); if (hace < ROCE.gracia) return;
   if (hace < ROCE.olvida * (1 + pres(e) * (gente(e) > 3 ? 0.3 : 1))) return agarra(e, i);
   z[i] = red(e.t, 10); r.roce = { i, t: red(e.t, 10) }; r.n = 0; r.busca = null; r.hus = null; e.eco.meta = null; efi(e).eco.v = 0; e.eco.rot = Math.atan2(e.jugadores[i].z - e.eco.z, e.jugadores[i].x - e.eco.x); apunta(e, i, 'roces'); cambia(e, 'escucha'); r.t0 = e.t; suceso(e, 'rozado', { i });
 }
+// Acabado el roce, echa a andar hacia el lado contrario del rozado: si no, a menudo se iba detrás de quien se aparta
+function alOtroLado(e, mapas, j) { const c = e.eco, l = sitios(mapas[c.lugar]).filter((p) => dist(p, c) > 2 && (p.x - c.x) * (j.x - c.x) + (p.z - c.z) * (j.z - c.z) < 0).sort((a, b) => dist(b, j) - dist(a, j))[0]; return l && c.lugar !== 'grieta' ? { x: l.x, z: l.z } : null; }
 export function nidoDe(mapas, lugar) { const n = mapas[lugar].nido; return sitioLibre(mapas[lugar], null, n.x, n.z, R_ECO, 1.5) || n; }
 export function suelta(e) { const c = e.eco; if (c.presa != null) { const j = e.jugadores[c.presa]; if (j && j.estado === 'cogido') j.estado = 'vivo'; c.presa = null; } }
 
@@ -146,7 +150,8 @@ export function pasoEco(e, dt, mapas) {
     }
     case 'escucha':
       abre = 1; if (r.hus?.t) { abreEscondite(e, mapas, agarra); if (c.estado !== 'escucha') return; break; }
-      if (r.roce) { if (T > ROCE.dura) { delete r.roce; r.calma = Math.max(r.calma || 0, e.t + ROCE.calma * (1 - 0.6 * pres(e))); r.n = 0; c.meta = null; cambia(e, 'ronda'); } break; }
+      if (r.roce) { const j = e.jugadores[r.roce.i]; if (T > ROCE.gracia && j.anda && j.lugar === c.lugar && enPie(j) && dist(j, c) < 4) { r.u = { x: red(j.x), z: red(j.z) }; r.tOye = r.t0caza = e.t; r.calma = 0; r.sigue = { i: r.roce.i, fin: red(e.t + 2.5, 10) }; c.meta = { ...r.u }; cambia(e, 'caza'); break; }   // pasado el sobresalto, moverse delata aunque sea agachado
+        if (T > ROCE.dura) { r.tras = { i: r.roce.i, fin: red(e.t + ROCE.tras, 10), x: j.x, z: j.z }; delete r.roce; r.calma = Math.max(r.calma || 0, e.t + ROCE.calma * (1 - 0.6 * pres(e))); r.n = 0; c.meta = alOtroLado(e, mapas, j); cambia(e, 'ronda'); } break; }
       if (T > TIEMPO.escucha) {
         if (e.noche?.vuelta && buscaEscondite(e, mapas)) break;
         if (r.busca && r.busca.length) { c.meta = r.busca.shift(); cambia(e, 'acecha'); r.buscando = true; } else { r.busca = null; r.buscando = false; r.n = 0; c.meta = null; cambia(e, 'ronda'); }
@@ -160,6 +165,7 @@ export function pasoEco(e, dt, mapas) {
       break;
     }
     case 'caza': {
+      if (r.sigue) { const j = e.jugadores[r.sigue.i]; if (e.t > r.sigue.fin || !enPie(j) || j.lugar !== c.lugar || dist(j, c) > 4) delete r.sigue; else if (j.anda) { r.u = { x: red(j.x), z: red(j.z) }; c.meta = { ...r.u }; } }   // lo tenía delante: no lo pierde por ir agachado
       const q = c.meta ? anda(e, mapas, c.meta, VEL_ECO.caza * ayu(e, 'caza'), dt, 5) : 'llega';
       if (q === 'puerta') { r.luego = 'caza'; cambia(e, 'golpea'); break; }
       if (q === 'llega' || q === 'nada') {
@@ -199,6 +205,8 @@ export function pasoEco(e, dt, mapas) {
   }
   if (c.lugar === 'fuera') return;
   c.abierto = lim(c.abierto + (abre ? 1.6 : -2.5) * dt, 0, 1);
+  // En la salida del roce, al que se mete contra él lo coge; al que se aparta, no
+  if (r.tras) { const q = r.tras, j = e.jugadores[q.i], dx = j.x - q.x, dz = j.z - q.z, d = dist(j, c); q.x = j.x; q.z = j.z; if (e.t > q.fin) delete r.tras; else if (j.anda && puedeCoger(e, mapas, j, 0.62) && dx * (c.x - j.x) + dz * (c.z - j.z) > 0.5 * d * Math.hypot(dx, dz) && Math.hypot(dx, dz) > 0) { agarra(e, q.i); return; } }
   // Tocar: cazando, a quien tenga encima; acechando, solo a quien se mueve pegado a él. Quieto y callado, nunca.
   if (e.t > (r.calma || 0) || c.estado === 'caza') {
     if (c.estado === 'caza') {

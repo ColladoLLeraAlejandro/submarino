@@ -69,7 +69,8 @@
   {"id": "caja_reg", "x0": 28.4, "x1": 29.3, "z0": 4.4, "z1": 5, "alto": 1.2},
   {"id": "cajas_n", "x0": 31.2, "x1": 34, "z0": -0.2, "z1": 0.25, "alto": 2.1},
   {"id": "cajas_e", "x0": 33.6, "x1": 34, "z0": 0.6, "z1": 3.2, "alto": 2.1},
-  {"id": "mesa_cam", "x0": 31.6, "x1": 32.8, "z0": 3.4, "z1": 4, "alto": 0.8}
+  {"id": "mesa_cam", "x0": 31.6, "x1": 32.8, "z0": 3.4, "z1": 4, "alto": 0.8},
+  {"id": "hoja_cam", "x0": 30.8, "x1": 31.6, "z0": 2.9, "z1": 4, "alto": 2.1}
  ],
  "puertas": [
   {"id": "p_cub_ves", "x": 4.8, "z": -0.6, "eje": "x", "ancho": 1.4, "salas": ["cubierta", "vestibulo"], "tipo": "hueco", "abierta": true},

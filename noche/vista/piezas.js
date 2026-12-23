@@ -1,5 +1,7 @@
 // Lo que se mueve: puertas con peso y rebote, tapa del pozo, y las partes mueve:<qué> de cada cosa según el estado. Todo arranca y frena.
 import * as THREE from 'three';
+import { montarTapones, tapado } from './cede.js';
+import { montarNervios } from './nervio.js';
 
 const lim = (x, a, b) => Math.max(a, Math.min(b, x)), TAU = Math.PI * 2;
 // muelle con masa: x hacia meta
@@ -7,7 +9,7 @@ const muelle = (s, meta, k, c, dt) => { const n = Math.max(1, Math.ceil(dt / 0.0
 
 export class Piezas {
   montar(L) {
-    L.puertas = new Map(); L.moviles = []; L.armarios = []; llaves(L);
+    L.puertas = new Map(); L.moviles = []; L.armarios = []; llaves(L); montarTapones(L); montarNervios(L);
     for (const [n, o] of L.piezas) {
       const [tipo, id] = n.split(':'), cosa = L.mapa.cosas.find((c) => c.id === id);
       if (tipo === 'escondite') { const x = o.userData || {}, z = x.abre_z != null; if (z || x.abre != null) L.armarios.push({ o, id, max: +(z ? x.abre_z : x.abre), eje: EJES[z ? 'z' : 'y'], q0: o.quaternion.clone(), s: { x: 0, v: 0 }, t: 0, quien: null }); }
@@ -17,7 +19,7 @@ export class Piezas {
     // partes móviles sueltas, sin cosa encima (motor, ventiladores, péndulos)
     L.grupo.traverse((h) => { const q = (h.userData?.name || h.name || '').split(':'); if (q[0] === 'mueve' && !L.moviles.some((m) => m.o === h) && ![...L.puertas.values()].some((P) => P.volantes.concat(P.cierres).some((m) => m.o === h))) L.moviles.push({ o: h, que: q.slice(1).join(':'), cosa: null, id: null, tipo: '', q0: h.quaternion.clone(), p0: h.position.clone(), x: h.userData || {}, s: { x: 0, v: 0 }, g: 0, w: 0 }); });
   }
-  apertura(L, p, estado) { const P = L?.puertas.get(p.id); if (!P || P.a === null) return p.tipo === 'estanca' ? (estado?.[p.id]?.abierta ?? p.abierta ? 1 : 0) : 1; return Math.max(0, P.a) / P.max; }
+  apertura(L, p, estado) { if (tapado(L, p.id)) return 0; const P = L?.puertas.get(p.id); if (!P || P.a === null) return p.tipo === 'estanca' ? (estado?.[p.id]?.abierta ?? p.abierta ? 1 : 0) : 1; return Math.max(0, P.a) / P.max; }
   tapa(L) { return L?.tapa ? 1 - L.tapa.x * 0.985 : 1; }
   sacude(L, id, f = 1) { const P = L?.puertas.get(id); if (P) { P.tiembla = Math.max(P.tiembla, f); if (P.a < 0.05) P.v += 0.5 * f; } }
   impulso(L, id, fuerte) { const P = L?.puertas.get(id); if (P) P.fuerte = fuerte ? 1 : 0; }
@@ -37,6 +39,7 @@ export class Piezas {
       const quien = (e.jugadores || []).filter((j) => j.lugar === L.id && j.estado === 'escondido' && j.escondite === E.id).map((j) => j.id ?? j.nombre).join(); if (quien !== E.quien) { if (E.quien !== null) E.t = 0.55; E.quien = quien; }
       E.t = Math.max(0, E.t - dt); E.o.quaternion.copy(E.q0).multiply(Q.setFromAxisAngle(E.eje, E.max * lim(muelle(E.s, E.t > 0 ? 0.6 : 0, 70, 13, dt), 0, 1)));
     }
+    if (yo && L.id === 'sub') yo.mango = null;
     for (const m of L.moviles) {
       const q = m.que, mi = m.tipo; let k;
       if (q === 'sombra') { // algo grande cruza por la cubierta y tapa las rendijas: solo mientras el Eco anda fuera
@@ -45,6 +48,7 @@ export class Piezas {
       if (mi === 'camara') { if (q === 'hoja') { const E = pt[m.id] || {}, ab = E.abierta ? 1 : 0; m.at ??= ab ? 9 : 0; if (m.s.x === 0 && m.s.v === 0 && m.at > 5) m.s.x = ab; m.at = ab ? m.at + dt : 0; gira(m, 'y', +(m.x.abre ?? -1.75) * lim(muelle(m.s, m.at > 0.7 ? 1 : 0, 1.5, 2.1, dt), 0, 1.02)); } else if (/volante|rueda/.test(q)) gira(m, 'x', 5 * muelle(m.s, pt[m.id]?.abierta ? 1 : 0, 9, 5, dt)); continue; }   // la cámara: primero ceden los cerrojos, luego una tonelada que gira despacio
       if (mi === 'cerradura') { if (q === 'llave') { const E = pt[m.id] || {}, girada = pt.camara?.abierta ? 1 : lim(((E.hasta || 0) - (e.t || 0)) / 0.12, 0, 1); m.ll ??= metida(m.o); m.ll.visible = !!E.puesta; gira(m, 'x', +(m.x.abre ?? 1.57) * lim(muelle(m.s, girada, girada > 0 ? 130 : 420, 17, dt), -0.05, 1.08)); } continue; }   // la llave se queda puesta; girada aguanta un rato y vuelve de un salto
       if (/membrana/.test(q)) { const r = Math.pow(0.5 + 0.5 * Math.sin(t * 1.15), 1.6) + 0.12 * Math.sin(t * 7.3) * Math.sin(t * 0.9); m.o.scale.set(1 + 0.10 * r, 1 + 0.018 * r, 1 + 0.018 * r); continue; }   // respira
+      if (mi === 'energia' && /^palanca-/.test(q)) { cuchilla(m, q.slice(8), en, yo, dt); continue; }   // antes que nada: «palanca-motor» también lleva «motor» en el nombre, y giraba como el cigüeñal
       if (/tapa|hoja/.test(q)) { const max = +(m.x.abre ?? 1.75), abierta = 1 - L.tapa.x; gira(m, 'z', max * abierta); continue; }
       if (mi === 'timon' || /^timon|rueda-timon/.test(q)) { gira(m, 'x', muelle(m.s, (s.timon || 0) * 2.4, 60, 9, dt)); continue; }
       if (mi === 'profundidad' && /palanca|volante|planos|rueda/.test(q)) { gira(m, /palanca/.test(q) ? 'z' : 'x', muelle(m.s, (s.planos || 0) * (/palanca/.test(q) ? 0.5 : 2), 60, 9, dt)); continue; }
@@ -53,14 +57,23 @@ export class Piezas {
       if (/plato|disco/.test(q)) { m.w += ((suena(m, pt, s) ? 3.49 : 0) - m.w) * Math.min(1, dt * 1.2); m.g += m.w * dt; gira(m, 'y', -m.g % TAU); continue; }
       if (/brazo/.test(q)) { gira(m, 'y', muelle(m.s, suena(m, pt, s) ? +(m.x.abre ?? 0.42) + 0.004 * Math.sin(t * 3.5) : 0, 30, 9, dt)); continue; }
       if (/piston|biela|valvula/.test(q)) { m.g += dt * (1.2 + 7 * (en.motor || 0)) * ((en.motor || 0) > 0 ? 1 : 0); m.o.position.copy(m.p0); m.o.position.y += +(m.x.carrera ?? 0.05) * Math.sin(m.g + m.p0.x * 5); continue; }
-      if (/eje|volante-motor|helice|ciguenal|polea-motor|motor/.test(q)) { m.w += ((en.motor || 0) * 6 - m.w) * Math.min(1, dt * 0.7); m.g += m.w * dt; gira(m, 'x', m.g % TAU); continue; }
+      if (/^(eje|volante-motor|helice|ciguenal|polea-motor|motor)/.test(q)) { m.w += ((en.motor || 0) * 6 - m.w) * Math.min(1, dt * 0.7); m.g += m.w * dt; gira(m, 'x', m.g % TAU); continue; }
       if (/ventilador|aspas/.test(q)) { m.w += (corriente * 9 - m.w) * Math.min(1, dt * 0.6); m.g += m.w * dt; gira(m, 'x', m.g % TAU); continue; }
-      const mando = /(motor|luces|bomba|escucha)/.exec(q); if (mi === 'energia' && mando) { gira(m, 'z', muelle(m.s, 0.75 - 1.5 * lim((en[mando[1]] || 0) / (mando[1] === 'motor' ? 2 : 1), 0, 1), 160, 14, dt)); continue; }
       if (mi === 'bomba') { m.w += (((en.bomba || 0) > 0.05 ? 7 : 0) - m.w) * Math.min(1, dt); m.g += m.w * dt; gira(m, 'x', m.g % TAU); continue; }
       if (/cadena|colgante|pendulo|lampara|cuelga/.test(q)) { gira(m, 'z', 0.03 * Math.sin(t * 1.3 + m.p0.x) + (s.desvio || 0) * 0.08); gira2(m, 'x', 0.02 * Math.sin(t * 1.1 + m.p0.z)); continue; }
       if (/palanca|interruptor|volante|boton|manivela/.test(q)) { const usa = m.id && (e.jugadores || []).some((j) => j.usando === m.id), hecho = mi === 'lastre' ? (e.sucesos || []).some((x) => x.tipo === 'lastre') : mi === 'tocadiscos' ? s.tocadiscos : mi === 'tapa' ? s.tapa : false; if (/volante|manivela/.test(q)) { m.w += ((usa ? 3.2 : 0) - m.w) * Math.min(1, dt * 5); m.g += m.w * dt; gira(m, 'x', m.g); } else gira(m, 'z', muelle(m.s, usa || hecho ? -(+(m.x.abre ?? 0.8)) : 0, 120, 12, dt)); }
     }
   }
+}
+// Las palancas del cuadro de energía: caídas hacia ti, sin dar; subidas y metidas entre sus contactos, dadas (la del motor, con una muesca en medio). La que tienes en la mano va con tu pulso,
+// y deja en yo.mango dónde está su puño para que la mano vaya con ella. Encima, un piloto que se enciende al dar
+const PASO = { motor: 2 }, DADO = { motor: 0xff5a2a }, V = new THREE.Vector3(); let bola = null;
+function cuchilla(m, k, en, yo, dt) {
+  const pu = yo?.puesto?.tipo === 'energia' ? yo.puesto : null, v = pu?.energia?.[k] ?? en[k] ?? 0, u = lim(v / (PASO[k] || 1), 0, 1);
+  if (!m.pil) { bola ||= new THREE.CapsuleGeometry(0.0165, 0.045, 6, 14); m.pil = new THREE.Mesh(bola, new THREE.MeshBasicMaterial({ color: 0x120c08 })); m.o.quaternion.copy(m.q0); m.o.updateMatrix(); m.pil.position.set(0.028, 0.366, 0).applyMatrix4(m.o.matrix); m.pil.quaternion.copy(m.q0); m.pil.scale.set(0.7, 1, 1); m.o.parent.add(m.pil); m.s.x = u; }
+  gira(m, 'z', 0.35 - 1.85 * muelle(m.s, u, 420, 34, dt));
+  const da = lim((en[k] || 0) / (PASO[k] || 1), 0, 1); m.luz = (m.luz ?? da) + (da - (m.luz ?? da)) * Math.min(1, dt * 14); m.pil.material.color.setHex(DADO[k] || 0xffc766).multiplyScalar(0.05 + 1.5 * m.luz);
+  if (pu?.cual === k) { m.o.updateWorldMatrix(true, false); const p = m.o.localToWorld(V.set(-0.325, 0, 0)); yo.mango = { x: p.x, y: p.y, z: p.z }; }
 }
 // la llave metida en su bombín: latón, con el ojo hacia quien la gira
 function metida(o) {

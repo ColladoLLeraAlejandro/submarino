@@ -37,9 +37,10 @@ class Brazo {
 }
 
 // Qué hace cada brazo con cada cosa: [gesto, ¿uno suelto?]
-const USO = { timon: 'volante', profundidad: 'volante', tapa: 'valvula', lastre: 'valvula', palanca: 'palanca', bomba: 'golpear', generador: 'golpear', energia: 'boton', ping: 'boton', escucha: 'boton', mapa: 'boton', banco: 'boton', interfono: 'boton', tocadiscos: 'boton', cinta: 'coger', corazon: 'rescatar', grieta: 'tapar', cuadro: 'soldar', estante: 'coger' };
+const USO = { timon: 'volante', profundidad: 'volante', tapa: 'valvula', lastre: 'valvula', palanca: 'palanca', bomba: 'golpear', generador: 'golpear', ping: 'boton', escucha: 'boton', mapa: 'boton', banco: 'boton', interfono: 'boton', tocadiscos: 'boton', cinta: 'coger', corazon: 'rescatar', grieta: 'tapar', cuadro: 'soldar', estante: 'coger' };
 const DOS = new Set(['volante', 'valvula', 'empujar', 'pesado', 'extintor', 'arpon', 'disparo', 'soldar', 'tapar', 'agarrado', 'arrastrado', 'capullo', 'rescatar', 'gatas']), REPITE = new Set(['palanca', 'boton', 'coger']);
 
+const LEJOS = 0.17;   // cuánto se estira el brazo para agarrar algo del cuadro: más lejos, la mano tapa menos
 export async function crearManos(cargar, camara) {
   const g = await cargar('manos'), grupo = new THREE.Group(); grupo.name = 'manos'; const raiz = g.scene; grupo.add(raiz); vestir(raiz);
   const objetos = await cargar('objetos').catch(() => null), I = new Brazo('I', raiz, g.animations), D = new Brazo('D', raiz, g.animations);
@@ -56,6 +57,7 @@ export async function crearManos(cargar, camara) {
   enDerecha('linterna', 'linterna', 0, [0, 0, 0], [0, 0, 0.02]); enDerecha('martillo', 'golpear', 0.48, [0, 0, 0], [0, 0, 0]); enDerecha('soplete', 'soldar', 0, [0, 0, 0], [0, 0, 0]);
   // lente encendida: disco que brilla dentro del faro
   if (util.linterna) { vidrio = new THREE.Mesh(new THREE.CircleGeometry(0.0345, 28).rotateY(Math.PI / 2), deMano(new THREE.MeshBasicMaterial({ color: 0xffe9c4, toneMapped: true }))); vidrio.position.x = 0.1262; vidrio.frustumCulled = false; vidrio.renderOrder = 6; util.linterna.add(vidrio); }
+  const hombro = raiz.getObjectByName('brazoI');
   const llevado = new THREE.Group(); raiz.add(llevado); let idLlevado = null, ficha = null;
   D.mez.stopAllAction(); D.act = null; D.pon('abajo');
   const estado = { giro: new THREE.Quaternion(), prim: true, sx: 0, sy: 0, vx: 0, vy: 0, paso: 0, baja: 0, ult: 0, util: null, cola: null, lev: new V3(), aterriza: 0, asoma: 1 }, mapas = new Map(), vistos = { n: -1 };
@@ -83,6 +85,7 @@ export async function crearManos(cargar, camara) {
       if (n === 'volante') { const tt = tipoCosa(yo.lugar, usa) === 'timon' ? e.sub?.timon : e.sub?.planos; fijo = 1 - lim(tt || 0, -1, 1) * 0.98; i = d = n; quiereUtil = null; }
       else if (n === 'golpear') { d = n; quiereUtil = 'martillo'; } else if (n && DOS.has(n)) { i = d = n; quiereUtil = n === 'soldar' ? 'soplete' : null; } else if (n) { if (I.libre() && S.ult <= 0) { I.pon(n, { una: true }); S.ult = I.act.getClip().duration + 0.12; } }
     }
+    const mango = yo.puesto?.tipo === 'energia' && est === 'vivo' ? yo.mango : null; if (mango) { i = 'ligero'; if (d !== 'linterna') { d = 'abajo'; quiereUtil = null; } }   // la izquierda, en el puño de la palanca; la linterna sigue en la otra
     if (rescatando(e, yo.i)) { i = d = 'rescatar'; quiereUtil = null; }
     if (est === 'cogido') { i = d = e.eco?.estado === 'arrastra' ? 'arrastrado' : 'agarrado'; quiereUtil = null; } if (est === 'capullo') { i = d = 'capullo'; vel = 0.7 + 0.8 * (j.voz || 0); quiereUtil = null; }
     S.ult -= dt;
@@ -91,7 +94,7 @@ export async function crearManos(cargar, camara) {
     if (I.libre()) I.pon(i, { f: sub, vel }); if (S.cambia == null && D.libre()) D.pon(d, { f: sub, vel });
     if (fijo != null) for (const B of [I, D]) if (B.nombre === 'volante') { S.vol = S.vol == null ? fijo : S.vol + (fijo - S.vol) * suave(7, dt); B.act.paused = true; B.act.time = S.vol; }
     if (fijo == null) S.vol = null;
-    I.mez.update(dt); D.mez.update(dt);
+    if (S.des) hombro.position.sub(S.des); I.mez.update(dt); D.mez.update(dt); if (S.des) hombro.position.add(S.des);
 
     // lo que llevas
     const clv = ob ? ob.id + ':' + ob.tipo : null; if (clv !== idLlevado) { S.quita = (S.quita ?? 0.2) - dt; if (S.quita <= 0 || ob) { idLlevado = clv; S.quita = null; llevado.clear(); ficha = fi; if (ob && objetos) { const o = piezaDe(objetos, claseDe(ob)); if (o) { vestir(o); llevado.add(o); S.aparece = 0; } } } }
@@ -100,7 +103,7 @@ export async function crearManos(cargar, camara) {
       const pi = palmaDe(I, new V3()), o = llevado.children[0], F = ficha || {}; raiz.worldToLocal(pi); S.aparece = Math.min(1, S.aparece + dt / 0.28); const sube = (1 - S.aparece) ** 2 * -0.30;
       if (F.dos || ob?.tipo === 'arpon') { const pd = palmaDe(D, new V3()); raiz.worldToLocal(pd); if (ob?.tipo === 'arpon') { llevado.position.copy(pd); v.copy(pi).sub(pd).normalize(); llevado.quaternion.setFromUnitVectors(v2.set(1, 0, 0), v); o.position.set(...(F.mano || [0, 0, 0])); } else { llevado.position.copy(pi).add(pd).multiplyScalar(0.5); llevado.quaternion.setFromEuler(new THREE.Euler(-(pi.y - pd.y) * 2, F.giro || 0, 0)); o.position.set(0, -(F.asa || 0.2), 0); } }
       else { llevado.position.copy(pi); llevado.quaternion.setFromEuler(new THREE.Euler(0.10, (F.giro || 0) + 0.35, 0.06)); o.position.set(-(F.cx || 0), -(F.asa ?? 0.05), -(F.cz || 0)); }
-      llevado.position.y += sube;
+      llevado.position.y += sube - (F.baja || 0); llevado.position.z -= F.lado || 0;      // solo en primera persona: que no tapen el centro
     }
 
     // inercia: el conjunto se queda atrás al girar, se hunde al pisar y respira
@@ -113,7 +116,12 @@ export async function crearManos(cargar, camara) {
     raiz.position.set(SITIO[0] + S.sx * 0.10 + Math.sin(S.paso * 0.5) * 0.013 * am, SITIO[1] + S.sy * -0.08 - Math.abs(Math.sin(S.paso * 0.5)) * 0.014 * am + 0.006 * am + Math.sin(tt * 1.5 * jad) * 0.0026 * jad - corre * 0.012 - S.baja, SITIO[2] + Math.sin(S.paso) * 0.006 * am + corre * 0.02);
     S.luz = (S.luz ?? 0) + ((j.linterna ? 1 : 0) - (S.luz ?? 0)) * suave(14, dt); const z = 0.12 + 1.6 * S.luz; uReb.uRebote.value.setRGB(z, z * 0.93, z * 0.80); const c0 = 0.24 + 0.36 * S.luz; uReb.uCielo.value.setRGB(c0 * 0.86, c0 * 0.97, c0);
     { const h = (b) => !b.nombre || /^(linterna|libre|libreD)$/.test(b.nombre), r = h(I) && h(D) ? 1 : 0; S.rep = (S.rep ?? 1) + (r - (S.rep ?? 1)) * suave(r ? 4 : 9, dt); raiz.position.y -= 0.098 * S.rep; raiz.position.z -= 0.13 * S.rep; raiz.position.x += 0.035 * S.rep; }
-    llevado.visible = true; uEsc.value = Math.tan(THREE.MathUtils.degToRad(camara.fov / 2)) / Math.tan(THREE.MathUtils.degToRad(CAMPO / 2)); grupo.updateMatrixWorld(true);
+    llevado.visible = !mango; uEsc.value = Math.tan(THREE.MathUtils.degToRad(camara.fov / 2)) / Math.tan(THREE.MathUtils.degToRad(CAMPO / 2)); grupo.updateMatrixWorld(true);
+    // el puño, pegado al mango: se lleva el brazo entero hasta que, visto por el objetivo de las manos, caiga donde se ve el mango
+    S.ag = lim((S.ag || 0) + (mango ? dt / 0.28 : -dt / 0.22), 0, 1); if (S.ag > 0) {
+      S.des ||= new V3(); if (mango) { const pv = camara.worldToLocal(palmaDe(I, new V3())), tv = camara.worldToLocal(new V3(mango.x, mango.y, mango.z)), z = pv.z - (LEJOS - (S.pz || 0)), r = -z / Math.max(0.2, -tv.z) / uEsc.value; v.set(tv.x * r - pv.x, tv.y * r - pv.y, z - pv.z).applyQuaternion(cq); const a0 = hombro.parent.worldToLocal(new V3()), a1 = hombro.parent.worldToLocal(v.clone()); S.meta = a1.sub(a0).add(S.des); }
+      const w = S.ag * S.ag * (3 - 2 * S.ag), nue = S.meta.clone().multiplyScalar(mango ? 1 : w); if (mango && S.ag < 1) nue.multiplyScalar(w); hombro.position.add(nue).sub(S.des); S.des.copy(nue); S.pz = LEJOS * w; grupo.updateMatrixWorld(true);
+    } else if (S.des) { hombro.position.sub(S.des); S.des = null; S.pz = 0; }
   }
   // la puerta la abrió quien la tiene a menos de 1,6 m y delante
   const puertas = new Map(); function mirando(e, yo, id) { if (!puertas.has(yo.lugar)) { puertas.set(yo.lugar, null); fetch(new URL(`../datos/mapas/${yo.lugar}.json`, import.meta.url)).then((r) => r.json()).then((m) => puertas.set(yo.lugar, m.puertas)).catch(() => {}); return false; } const p = puertas.get(yo.lugar)?.find((x) => x.id === id); if (!p) return false; const dx = p.x - yo.x, dz = p.z - yo.z, L = Math.hypot(dx, dz); return L < 1.7 && (dx * Math.cos(yo.rot) + dz * Math.sin(yo.rot)) / (L || 1) > 0.5; }

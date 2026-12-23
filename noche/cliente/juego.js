@@ -15,12 +15,13 @@ import { oirme, pedirMicro, estadoMicro, flujoMicro, vozAhora, callar, fingirVoz
 import * as mando from './mando.js';
 import * as Par from './partida.js';
 import * as N from './noche.js';
+import { crearAyudas, aprende, sabe, donde } from './ayudas.js'; import { crearReparto } from './reparto.js';
 import { crearMedida, crearListos, crearMarcha, lineaResultado, SIN_GRAFICA } from './previa.js';
 import { enModoDedos, vibrar as vibrarMovil, pantallaEntera } from './tactil.js';
 
 const CINE_FIN = new Set(['arriba', 'cogidos', 'casco', 'agua', 'vacio']), CALMA = 0.22, SEG_PUERTA = 0.5;
 export async function empezar(q) {
-  const $m = document.getElementById('mundo'), hud = crearHud(document.getElementById('hud')), raiz = document.getElementById('pantalla'); hud.mostrar(false);
+  const $m = document.getElementById('mundo'), hud = crearHud(document.getElementById('hud')), ayudas = crearAyudas(document.getElementById('hud')), reparto = crearReparto(document.getElementById('hud')), raiz = document.getElementById('pantalla'); hud.mostrar(false);
   if (q.get('nombre')) ajustar('nombre', limpiarNombre(q.get('nombre'))); if (q.get('voz') === 'falsa') fingirVoz();
   let miId = ''; try { miId = sessionStorage.getItem('submarino2-id') || ''; } catch {} if (!/^[a-z0-9]{8,}$/.test(miId)) { miId = Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => b.toString(36).padStart(2, '0')).join(''); try { sessionStorage.setItem('submarino2-id', miId); } catch {} }
   const BOT = q.get('bot'), SOLO = q.get('solo');   // pruebas: ?solo=partida entra directo en una partida sin sala (con ?gente, ?bot y ?prisa)
@@ -85,16 +86,16 @@ export async function empezar(q) {
     if (P.sala.fase === 'fin' && pant.cual === 'fin' && finDe !== P.anfitrion) { finDe = P.anfitrion; pant.fin(P, P.e); }   // quien mandaba se ha ido: ahora decide otro
     if (P.sala.fase === 'sala') { if (pantalla !== 'sala') { pantalla = 'sala'; pausa = false; hud.mostrar(false); entrada.activar(false); sonido?.pantalla?.('sala'); } if (pant.cual !== 'ajustes') pant.sala(P); } else if (que === 'version' && P.avisoVersion && pantalla === 'juego') hud.decir('gente-va', N.OTRA_VERSION);
   }
-  function salir(aviso = '') { marcha.vaciar(); negro.quitar(); oirme(false); listosSala.vaciar(); gente.olvidar(); caida = null; pasoVisto = ''; if (enCine) { enCine = false; cine.saltar?.(true); } P?.irse(); try { sessionStorage.removeItem('submarino2-dentro'); } catch {} P = null; pantalla = 'inicio'; pausa = enCine = false; hud.mostrar(false); entrada.activar(false); history.replaceState(null, '', cambiaURL({ sala: '' })); pant.inicio({ aviso }); sonido?.pantalla?.('inicio'); }
+  function salir(aviso = '') { nRoce = 0; marcha.vaciar(); negro.quitar(); oirme(false); listosSala.vaciar(); gente.olvidar(); caida = null; pasoVisto = ''; if (enCine) { enCine = false; cine.saltar?.(true); } P?.irse(); try { sessionStorage.removeItem('submarino2-dentro'); } catch {} P = null; pantalla = 'inicio'; pausa = enCine = false; hud.mostrar(false); entrada.activar(false); history.replaceState(null, '', cambiaURL({ sala: '' })); pant.inicio({ aviso }); sonido?.pantalla?.('inicio'); }
   function pausar() { if (pantalla !== 'juego' || pausa) return; pausa = true; parar(); entrada.activar(false); pant.pausa({ solo: P.solo, anfitrion: P.anfitrion, noche: N.resumen(P.e, reglas), otros: !P.solo && P.sala.jugadores.some((j, i) => i !== P.yoI && !j.ausente) }); sonido?.pantalla?.('pausa'); }
 
   // ================= dentro =================
-  let vistoN = 0, tPos = 0, lejos = 0, apunta = null, tApunta = 0, mant = null, tMant = 0, dtMant = 0, puestoLocal = null, estadoAntes = 'vivo', corte = 0, golpe = 0, moverSalir = 0, rapto = 0, tEco = 0, negado = 0;
+  let vistoN = 0, tPos = 0, lejos = 0, apunta = null, tApunta = 0, mant = null, tMant = 0, dtMant = 0, puestoLocal = null, estadoAntes = 'vivo', corte = 0, golpe = 0, moverSalir = 0, rapto = 0, tEco = 0, negado = 0, tCorto = -9, gastado = false, llevaba = null;
   let caida = null, pasoVisto = '', valorAntes = 0, finDe = null; const despiertan = new Set();
   function entrarEnJuego() {
     oirme(false); negro.quitar(); caida = null; gente.olvidar(); pasoVisto = '';
     if (!listo.resto) { pantalla = 'espera'; pant.cargando('Preparando la imagen'); const n = P; resto.then(() => { if (n === P && P.e && !roto) entrarEnJuego(); }); return; }   // vuelve a una partida empezada y aún no lo tiene todo
-    const j = P.e.jugadores[P.yoI]; pantalla = 'juego'; pausa = finVisto = false; Object.assign(yo, crearCuerpo({ i: P.yoI, linterna: j.linterna })); colocar(yo, j); vistoN = P.e.sucesos.at(-1)?.n || 0; if (P.e.t < 2) vistoN = 0; puestoLocal = null; mant = null; estadoAntes = j.estado; asiento.ir(null, null, yo.camara, 0.01); manejo.dejar(); hud.limpiar(); hud.mostrar(true); pant.fuera(); corte = 1; ultObj = '';
+    const j = P.e.jugadores[P.yoI]; pantalla = 'juego'; pausa = finVisto = false; Object.assign(yo, crearCuerpo({ i: P.yoI, linterna: j.linterna })); colocar(yo, j); vistoN = P.e.sucesos.at(-1)?.n || 0; if (P.e.t < 2) vistoN = 0; puestoLocal = null; mant = null; estadoAntes = j.estado; asiento.ir(null, null, yo.camara, 0.01); manejo.dejar(); hud.limpiar(); ayudas.limpiar(); hud.mostrar(true); pant.fuera(); corte = 1; ultObj = '';
     vista.lugar?.(j.lugar); entrada.activar(true); if (!mando.enModoMando()) entrada.capturar(); pedido = ''; sonido?.pantalla?.('juego'); for (const [id, s] of flujos) ponerVoz(id, s);
     if (P.e.t < 2 && q.get('cine') !== '0') ponCine('intro');
   }
@@ -121,7 +122,12 @@ export async function empezar(q) {
   }
   const cosa = (id) => mapas[yo.lugar]?.cosas.find((c) => c.id === id);
 
+  // Las dos primeras veces que te roza en la partida, se dice qué hacer: quieto lo que dura (r.eco.roce) y agachado mientras te da para apartarte (r.eco.tras). Lo mandan las reglas, no un reloj
+  let nRoce = 0; const enRoce = (e) => { const r = e.r?.eco, i = P.yoI; return !!r && (r.roce?.i === i || (r.tras?.i === i && e.t < r.tras.fin)); }; const roceAhora = (e, j) => { const r = e.r?.eco, i = P.yoI; if (!r || nRoce > 2 || j.estado !== 'vivo' || e.eco.estado === 'caza') return ''; return r.roce?.i === i ? 'quieto' : nRoce && r.tras?.i === i && e.t < r.tras.fin ? 'aparta' : ''; };
   function alSuceso(s, e, t) {
+    if (s.tipo === 'hilo' && s.lugar === yo.lugar && Math.hypot(s.x - yo.x, s.z - yo.z) < 1.2) ayudas.di('hilo', 'Los hilos lo llaman: písalos agachado', t);
+    if (s.tipo === 'rozado' && s.i === yo.i) nRoce++;
+    if (s.tipo === 'entrega' && e.noche) { const o = e.objetos.find((q) => q.id === s.obj), d = Math.max(0, e.noche.debe - e.valor); if (s.obj === llevaba) aprende('estante'); if (o?.valor > 0) ayudas.di('deuda', d ? `La deuda baja ${N.miles(o.valor)}. Quedan ${N.miles(d)}` : 'Deuda pagada', t, 4); }
     if (e.fase === 'caida' && s.tipo === 'cogido' && s.i === yo.i) return;   // si caéis todos, manda el cine de la caída
     if (s.tipo === 'atraca' || s.tipo === 'aborda' || (s.tipo === 'zarpa' && e.fase !== 'subida')) { if (['atraca', 'zarpa'].includes(s.tipo) || yo.lugar === 'sub') ponCine(s.tipo); } else if (s.tipo === 'zarpa') ponCine(cine.dura?.('subida') != null ? 'subida' : 'zarpa'); else if (s.tipo === 'cogido' && s.i === yo.i) { rapto = t; ponCine('cogido'); }
     if (s.tipo === 'casco' || s.tipo === 'choque') { if (yo.lugar === 'sub') { vista.temblar?.(s.fuerza ?? 0.5); golpe = Math.max(golpe, (s.fuerza ?? 0.5) * 0.6); vibra(s.fuerza ?? 0.5); } } else if (s.tipo === 'corazon') vista.temblar?.(0.8); else if (s.tipo === 'cogido' && s.i === yo.i) vibra(1, 700); else if (s.tipo === 'portazo' || s.tipo === 'golpepuerta') { if (s.lugar === yo.lugar) vista.temblar?.(0.15); }
@@ -140,11 +146,13 @@ export async function empezar(q) {
     } else apunta = null;
     yo.apunta = apunta; let q_ = null; try { q_ = (sentado && !apunta) || j.estado === 'cogido' ? null : reglas.queHace(P.e, yo.i, apunta, mapas); } catch (err) { console.warn('[cliente] queHace', err); }
     if (q_ && P.e.fase === 'parada' && pecio !== P.e.parada && cosa(apunta?.id)?.tipo === 'pozo') q_ = { ...q_, texto: 'Preparando la salida', puede: false };
+    if (q_ && P.e.sub.tapa && ['pozo', 'subida'].includes(cosa(apunta?.id)?.tipo) && q_.accion?.t === 'usar' && q_.puede === false) q_ = { ...q_, texto: yo.lugar === 'sub' ? 'Tapa cerrada: tira de la palanca, en la pared' : 'Tapa cerrada: que abran dentro' };
     if (!q_ && P.e.fase === 'parada' && cosa(apunta?.id)?.tipo === 'banco') { const s = N.segundaMejora(P.e, tope); if (s) q_ = { texto: s.dos ? 'Aquí elegiréis dos mejoras' : `Una mejora. Con ${s.falta} más de chatarra, dos`, puede: false }; }
     if (q_?.accion?.t === 'disparar' && P.e.objetos.find((o) => o.id === j.lleva)?.tipo === 'reclamo') q_ = { ...q_, texto: 'Dejarlo hablando' };
+    const roce = roceAhora(P.e, j); if (roce === 'quieto') q_ = { texto: 'Quieto. Ni una palabra', puede: false, aviso: true };
     if (!apunta && q_?.accion?.t === 'soltar') q_ = null;   // soltar es con su tecla, no hace falta decirlo
     if (j.estado === 'escondido' && ent.usar.toque) { P.hacer({ t: 'salir' }); q_ = null; }
-    let k = 0;
+    let k = 0; if (!ent.usar.abajo) gastado = false;   // gastado: esta pulsación ya ha hecho algo; para lo siguiente hay que soltar
     if (q_?.opciones) { const o = banco.elegir(e, yo, q_.opciones); hud.accion(o ? { texto: `${o.texto}: ${EFECTO[o.id] || ''}`, puede: true } : { texto: cuantas(P.e), puede: true, sinTecla: true }); if (o && ent.usar.toque) { P.hacer({ t: 'votar', id: o.id }); vibra(0.2, 60); } mant = null; return; }
     const puede = q_ && q_.puede !== false && q_.accion;
     if (puede && q_.accion.t === 'puerta') {
@@ -152,11 +160,11 @@ export async function empezar(q) {
       if (ent.usar.toque) { if (yo.corriendo) { P.hacer({ ...q_.accion, fuerte: true }); mant = null; } else mant = { obj: apunta, puerta: q_.accion, t }; }
       if (mant?.puerta && mant.puerta.id === q_.accion.id) { if (ent.usar.abajo) { const d = t - mant.t; k = Math.max(0, (d - CALMA) / (SEG_PUERTA - CALMA + 0.35)); if (k >= 1) { P.hacer({ ...mant.puerta }); mant = null; k = 0; } } else { P.hacer(t - mant.t <= CALMA + 0.06 ? { ...mant.puerta, fuerte: true } : { ...mant.puerta }); mant = null; } }   // soltar a medias también la mueve, sin golpe
     } else if (puede && q_.mantener > 0) {
-      if (ent.usar.toque) { mant = { obj: apunta, clave: clave(q_.accion), hecho: 0, base: q_.hecho || 0, dura: q_.mantener, texto: q_.texto }; dtMant = 0.05; tMant = 0; }
-      if (mant && q_.accion.id === 'tapa' && mant.texto !== q_.texto) mant = null;   // la acaba de mover otro: hay que soltar y volver a dar
-      if (mant && mant.clave === clave(q_.accion) && ent.usar.abajo) { mant.hecho += dt; dtMant += dt; if (t - tMant > (P.anfitrion || P.red?.directo(P.sala.anfitrion) ? 0.1 : 0.3)) { tMant = t; P.hacer({ ...q_.accion, dt: Math.min(0.25, dtMant) }); dtMant = 0; } k = Math.min(1, Math.max(q_.hecho || 0, mant.base + (1 - mant.base) * mant.hecho / mant.dura)); yo.esfuerzo = k; } else { if (!ent.usar.abajo) mant = null; k = q_.hecho || 0; }   // lo que ya está hecho se ve al mirarlo, y sube si empuja otro
+      if (ent.usar.toque || (ent.usar.abajo && !mant && !gastado)) { mant = { obj: apunta, clave: clave(q_.accion), hecho: 0, base: q_.hecho || 0, dura: q_.mantener, texto: q_.texto }; dtMant = 0.05; tMant = 0; }
+      if (mant && q_.accion.id === 'tapa' && mant.texto !== q_.texto) { mant = null; gastado = true; }   // la acaba de mover otro: hay que soltar y volver a dar
+      if (mant && mant.clave === clave(q_.accion) && ent.usar.abajo) { mant.hecho += dt; dtMant += dt; if (t - tMant > (P.anfitrion || P.red?.directo(P.sala.anfitrion) ? 0.1 : 0.3)) { tMant = t; P.hacer({ ...q_.accion, dt: Math.min(0.25, dtMant) }); dtMant = 0; } k = Math.min(1, Math.max(q_.hecho || 0, mant.base + (1 - mant.base) * mant.hecho / mant.dura)); yo.esfuerzo = k; if (k > 0.97 && !mant.sabido) { mant.sabido = true; aprende('mantener'); } k = Math.max(k, 0.07); } else { if (!ent.usar.abajo) { if (mant?.clave && mant.hecho < mant.dura * 0.7) tCorto = t; mant = null; } k = Math.max(q_.hecho || 0, t - tCorto < 2 ? 0.07 : 0); }   // lo que ya está hecho se ve al mirarlo, y sube si empuja otro
     } else {
-      mant = null;
+      if (mant?.puerta || (mant && mant.hecho >= mant.dura * 0.9)) gastado = true; mant = null; if (ent.usar.toque && q_) gastado = true;
       if (puede && ent.usar.toque) {
         const c = apunta?.tipo === 'cosa' ? cosa(apunta.id) : null;
         if (q_.accion.t === 'usar' && c?.tipo === 'energia') puestoLocal = c.id; else P.hacer(q_.accion.t === 'toc' ? { ...q_.accion, rot: yo.camara.rot } : { ...q_.accion });
@@ -164,8 +172,10 @@ export async function empezar(q) {
     }
     if (!mant) yo.esfuerzo = 0;
     if (j.lleva && j.estado === 'vivo') { if (ent.soltar) P.hacer({ t: 'soltar' }); if (ent.tirar) P.hacer({ t: 'soltar', tirar: true }); }
-    hud.accion(q_, k);
+    hud.accion(roce === 'aparta' ? { texto: 'Agachado, despacio', aviso: true, tecla: ['C', 'derecha'], sinTecla: ent.conDedos || yo.postura === 'agachado' || yo.postura === 'gatas' } : q_, k, t - tCorto < 2);
   }
+  // por qué no sube una palanca del cuadro
+  function porQueNo(k, v) { const e = P.e, E = e.sub.energia; if (reglas.quemado(e, k)) return 'quemado'; if (k === 'motor' && e.fase === 'parada' && (e.parada !== 'grieta' || v > 1)) return 'amarrado'; let q = v; for (const o in E) if (o !== k) q += E[o]; return q > reglas.energiaMax(e) ? (e.sub.bateria > 0 ? 'llena' : 'seca') : ''; }
   const clave = (a) => `${a.t}:${a.id ?? a.i}`, igual = (a, b) => a && b && a.tipo === b.tipo && a.id === b.id;
 
   function jugar(e, ent, t, dt) {
@@ -180,10 +190,11 @@ export async function empezar(q) {
     if (ent.linterna && est !== 'perdido') yo.linterna = !yo.linterna; if (ent.silenciar) { callar(); hud.micro(ajustes.callado); }
     if (BOT && !P.anfitrion) maquina(t);
     if (BOT && !['cogido', 'capullo', 'perdido', 'escondido'].includes(est)) { const v = e.jugadores[yo.i]; yo.vel = Math.hypot(v.x - yo.x, v.z - yo.z) / dt; yo.andando = v.anda; yo.corriendo = v.postura === 'corre'; yo.x = v.x; yo.z = v.z; yo.rot = v.rot; yo.linterna = v.linterna; yo.postura = v.postura; if (yo.andando) yo.fase += yo.vel * dt / 0.74; yo.vaiven = yo.andando ? 1 : 0; camara(yo, dt); yo.camara.fov = 74; yo.ojo = yo.camara.y; yo.puesto = null; hud.accion(null); return; }
-    usos(e, j, ent, t, dt);
+    const ent0 = { ...ent }; usos(e, j, ent, t, dt);
     if (tipo) {   // en un puesto
       if (manejo.h.tipo !== tipo) manejo.empezar(tipo, P.e.sub); asiento.ir(c.id, posturaPuesto(c), yo.camara, 0.8);
-      if (asiento.quieto) for (const [k, v] of manejo.mover(ent, P.e.sub, dt, t)) P.hacer({ t: 'mando', k, v });
+      if (asiento.quieto) for (const [k, v] of manejo.mover(ent, P.e.sub, dt, t, porQueNo)) P.hacer({ t: 'mando', k, v });
+      if (tipo === 'energia' && !ent.conDedos) ent.salir = !!ent.ladear || (ent.salir && !ent.usar.toque);   // en el cuadro, la E mueve la palanca: se sale con la Q
       const andaFuera = tipo !== 'timon' && tipo !== 'profundidad' && ent.az < -0.6 && (tipo !== 'energia' || ent.correr); moverSalir = andaFuera ? moverSalir + dt : 0;
       if (asiento.quieto && ((ent.salir && !yo.apunta) || moverSalir > 0.25)) { moverSalir = 0; if (puestoLocal) puestoLocal = null; else P.hacer({ t: 'salir' }); manejo.dejar(); }
       yo.vel = 0; yo.andando = yo.corriendo = false; yo.vx = yo.vz = 0; yo.aliento = Math.min(1, yo.aliento + dt / 8);
@@ -204,17 +215,39 @@ export async function empezar(q) {
       const agua = yo.lugar === 'sub' && P.e.sub.agua > 40 ? 1 : 0; andar(yo, ent, dt, { mapas, reglas, puertas: P.e.puertas, peso, agua, calma: ajustes.calma });
       const d = Math.hypot(j.x - yo.x, j.z - yo.z), tope = P.anfitrion || P.red?.directo(P.sala.anfitrion) ? 1.5 : 3.2; lejos = d > tope ? lejos + dt : 0; if (lejos > 0.5) { lejos = 0; colocar(yo, { x: j.x, z: j.z }); }
     }
+    if (enRoce(P.e) || hud.ensena() || t - Math.max(...tAire) < 5) ayudas.callar(yo, t); else if (tipo) ayudas.puesto(tipo, ent0); else ayudas.sueltas({ e, j, yo, ent: ent0, mapa: m, t, dt, raton: entrada.capturado() || ent.conMando || ent.conDedos || !!BOT || enCine });
+    reparto.pintar(tipo === 'energia' && asiento.quieto ? P.e : null, manejo.h, reglas);
     if (est !== 'vivo' || tipo) camara(yo, dt, { calma: true });
     const cam = asiento.pintar(yo.camara, ent, dt, t, 0); if (cam) yo.camara = { ...yo.camara, ...cam };
+    if (!ayudas.marca(yo, !tipo && est === 'vivo' && !enRoce(P.e) ? meta(e, j, t) : null, t)) ayudas.baliza(e, yo, !enRoce(P.e) && yo.lugar === 'sub' && est === 'vivo' && (tipo === 'timon' || tipo === 'profundidad' || (!tipo && yo.x > pte.x0)), t);
     yo.ojo = yo.camara.y; yo.puesto = tipo ? { ...manejo.h, energia: manejo.h.energia && { ...manejo.h.energia } } : null; yo.auriculares = manejo.h.giro; yo.voz = est === 'perdido' ? 0 : vozAhora(); if (est !== 'perdido' && !BOT && t - tPos >= 0.045) { tPos = t; const v = yo.camara; P.posicion({ t: 'pos', lugar: yo.lugar, x: yo.x, z: yo.z, rot: tipo || est === 'escondido' ? v.rot : yo.rot, mira: v.mira, postura: yo.postura, anda: yo.andando, linterna: yo.linterna, voz: yo.voz }); }
   }
 
+  // El objetivo, con lo que falta por saber: quién lleva el barco, y en qué sala está lo que queda si se lleva 75 s sin avanzar (y se repite cada 30)
+  let antesAire = 'sub', tAire = [0, 0], claveObj = '', solo_ = 0, vezObj = 0, lleva_ = {}, tLleva = 0, sitioObj = ''; const ATASCO = 75, BUSCA = 20;
+  // Lo que se tarda en cada cosa que pide el objetivo. Se guarda por cosa: coger otra, o volver a cerrar la tapa, no pone la cuenta a cero
+  function tardanza(e) { const s = `${e.parada}${e.noche?.n}${e.noche?.vueltas}`; if (s !== sitioObj || e.t < tLleva) { sitioObj = s; lleva_ = {}; tLleva = e.t; } const k = `${e.objetivo?.id}${e.objetivo?.hecho}`; if (e.fase === 'parada') lleva_[k] = (lleva_[k] || 0) + e.t - tLleva; tLleva = e.t; return lleva_[k] || 0; }
+  // Dentro del barco, dónde está lo que pide el objetivo si en 20 s no se ha dado con ello; y el estante, nada más entrar cargado, hasta que ya se sabe
+  const META = { abretapa: ['tapa', 'palanca'], estante: ['estante', 'estante'], mejora: ['banco', 'banco'], zarpar: ['timon', 'timón'] };
+  function meta(e, j, t) {
+    if (j.lleva) llevaba = j.lleva; if (yo.lugar !== 'sub' || e.fase !== 'parada') return null; const o = j.lleva && e.objetos.find((q) => q.id === j.lleva), va = o && (o.valor > 0 || ['bateria', 'cinta', 'botella', 'cofre'].includes(o.tipo));
+    if (o?.valor > 0 && e.noche) ayudas.di('valor', 'Déjalo en el estante: baja la deuda', t); const m = va ? (sabe('estante') < 3 ? META.estante : null) : (lleva_[`${e.objetivo?.id}${e.objetivo?.hecho}`] || 0) > BUSCA ? META[e.objetivo?.id] : null;
+    const c = m && m[0] !== apunta?.id && cosaSub(m[0]) && mapas.sub.cosas.find((q) => q.id === m[0]); return c ? { x: c.x, y: c.y, z: c.z, nombre: m[1] } : null;
+  }
+  function textoAhora(e, dt) {
+    const s = reglas.textoObjetivo ? reglas.textoObjetivo(e) : '', o = e.objetivo || {}, tarda = tardanza(e);
+    if (o.id === 'baliza' && e.modo !== 'aprender') { solo_ = e.jugadores.some((x) => !x.fuera && cosaSub(x.usando) === 'timon') ? 0 : solo_ + dt; return [solo_ > 4 ? 'Seguid la baliza: alguien al timón' : s, false]; }
+    solo_ = 0; const k = `${e.fase}${e.parada}${o.id}${o.hecho}`; if (k !== claveObj) { claveObj = k; vezObj = 0; } const lleva = e.fase === 'parada' ? tarda - ATASCO : -1; if (lleva < 0) return [s, false];
+    const vez = 1 + Math.floor(lleva / 30), otra = vez !== vezObj; vezObj = vez; const d = donde(e, mapas); return [d.startsWith('Está') ? `${s.replace(/ \(.*/, '')}: e${d.slice(1)}` : d || s, otra && !!d];
+  }
+  const cosaSub = (id) => id && mapas.sub.cosas.find((c) => c.id === id)?.tipo;
   function ambiente(e, j, t, dt) {
     corte = Math.max(0, corte - dt * 1.6); golpe *= Math.exp(-dt * 3); eco_ *= Math.exp(-dt * 1.7); const est = j.estado; lienzo.style.filter = est === 'perdido' ? `grayscale(1) brightness(${(1.1 + eco_ * 6).toFixed(2)}) contrast(1.08)` : '';
     hud.velo(est === 'cogido' ? 0.45 : est === 'capullo' ? 0.6 : est === 'perdido' && e.fase !== 'parada' ? 0.8 : Math.max(corte, yo.jadea ? 0.35 : 0, j.aire < 20 ? 0.5 * (1 - j.aire / 20) : 0), est === 'cogido' || est === 'capullo' || (est === 'perdido' && e.fase !== 'parada') ? 'capullo' : corte > 0.02 ? 'corte' : 'jadeo');
-    const queda = Math.max(0, Math.ceil(j.hasta - e.t)); hud.estado(est === 'capullo' ? (e.jugadores.length > 1 ? (j.hasta ? `Aguanta. ${queda}` : 'Aguanta') : '') : est === 'perdido' ? (e.fase !== 'parada' ? e.t - (e.r?.perd?.[P.yoI] ?? e.t) < 30 ? 'Estás fuera, en el agua. Nadas hacia el barco' : 'Estás fuera, en el agua. Llama a la tapa' : 'Oyes lo que él oye') : P.sinAnf ? `A ${P.sala?.jugadores.find((x) => x.id === P.sala.anfitrion)?.nombre || 'quien lleva la partida'} se le ha ido la conexión. Un momento…` : '');
-    const s = mapas[yo.lugar]?.salas.find((r) => yo.x >= r.x0 && yo.x <= r.x1 && yo.z >= r.z0 && yo.z <= r.z1); hud.aire(yo.lugar !== 'sub' && ['vivo', 'escondido'].includes(est) && ((s && !s.aire) || j.aire < 99) ? j.aire : null);
-    const o = est === 'perdido' || e.fase === 'caida' ? '' : reglas.textoObjetivo ? reglas.textoObjetivo(e) : ''; hud.objetivo(o, t, o !== ultObj); ultObj = o; hud.subtitulo('', t); hud.micro(ajustes.callado && estadoMicro() === 'si'); hud.punto(!yo.puesto && !['perdido', 'cogido'].includes(est));
+    const queda = Math.max(0, Math.ceil(j.hasta - e.t)); hud.estado(est === 'capullo' ? (e.jugadores.length > 1 ? (j.hasta ? `Aguanta. ${queda}` : 'Aguanta') : '') : est === 'perdido' ? (e.fase !== 'parada' ? e.t - (e.r?.perd?.[P.yoI] ?? e.t) < 30 ? 'Estás fuera, en el agua. Nadas hacia el barco' : 'Estás fuera, en el agua. Llama a la tapa' : 'Oyes lo que él oye') : P.sinAnf ? `A ${P.sala?.jugadores.find((x) => x.id === P.sala.anfitrion)?.nombre || 'quien lleva la partida'} se le ha ido la conexión. Un momento…` : tAire[1] && t - tAire[1] < 5 ? 'Te ahogas. Al barco, ya' : tAire[0] && t - tAire[0] < 5 && !tAire[1] ? 'Poco aire. Vuelve al barco' : '');
+    const s = mapas[yo.lugar]?.salas.find((r) => yo.x >= r.x0 && yo.x <= r.x1 && yo.z >= r.z0 && yo.z <= r.z1); hud.aire(yo.lugar !== 'sub' && ['vivo', 'escondido'].includes(est) && ((s && !s.aire) || j.aire < 99) ? j.aire : null, sabe('aire') < 4 || j.aire < 35);
+    if (j.lugar !== 'sub' && antesAire === 'sub') aprende('aire'); antesAire = j.lugar; if (est !== 'vivo' || j.aire > 45 || yo.lugar === 'sub') tAire = [0, 0]; else for (const [k, v] of [[0, 35], [1, 15]]) if (j.aire <= v && !tAire[k]) { tAire[k] = t; vibra(0.3, 120); }
+    const [o, otra] = est === 'perdido' || e.fase === 'caida' ? ['', false] : textoAhora(e, dt); hud.objetivo(o, t, o !== ultObj || otra); ultObj = o; hud.subtitulo('', t); hud.micro(ajustes.callado && estadoMicro() === 'si'); hud.punto(!yo.puesto && !['perdido', 'cogido'].includes(est));
   }
   // el pecio que viene se va cargando durante la bajada, para que al salir del pozo no haya tirón
   // si no baja, se dice y se reintenta; y mientras no esté, el pozo no deja salir (se entraría en un sitio a medio poner)

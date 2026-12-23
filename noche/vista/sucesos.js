@@ -1,6 +1,8 @@
 // El pegamento con las reglas: cada suceso, una vez. Y las averías que duran: vías de agua, fuego, cuadros que saltan, goteras.
 import * as THREE from 'three';
 import { azar } from './texturas.js';
+import { pintarTapones } from './cede.js';
+import { pintarNervios } from './nervio.js';
 import { GOTA, ANILLO, VAPOR, BURBUJA } from './particulas.js';
 
 const cerca = (yo, s, r = 10) => (s.x == null ? 1 : Math.max(0, 1 - Math.hypot(yo.x - s.x, yo.z - s.z) / r));
@@ -37,6 +39,7 @@ export class Sucesos {
   polvoDe(x, y, z, n) { for (let i = 0; i < n; i++) this.part.suelta(GOTA, x + (Math.random() - 0.5) * 0.8, y, z + (Math.random() - 0.5) * 0.8, 0, -0.1, 0, 1, 0.0018, 7); }
   pintar(e, yo, dt, t, { L, vis, chorros, fuegos, suelo, nivelAgua }) {
     this.t = t % 3600; this.agua = nivelAgua; const S = e.sucesos || []; if (this.n < 0) this.n = S.length ? S[S.length - 1].n : 0; if (S.length && S[S.length - 1].n < this.n - 45) this.n = 0; for (const s of S) if (s.n > this.n) { this.n = s.n; this.uno(s, e, yo, L); }
+    const h = { polvo: (...a) => this.polvoDe(...a), tiembla: this.temblar }; pintarTapones(L, e, yo, dt, t, vis, h); pintarNervios(L, e, yo, dt, t, vis, h);
     const sueltas = []; this.dest.cd = Math.max(0, this.dest.cd - dt * 260);
     // averías
     const vias = [], focos = []; for (const a of e.averias || []) { if ((a.lugar || 'sub') !== L.id) continue; const c = L.mapa.cosas.find((k) => k.id === a.cosa) || a, sala = L.mapa.salas.find((s) => s.id === c.sala), dentroV = !sala || vis.has(sala.id), rot = c.rot || 0, dx = Math.cos(rot), dz = Math.sin(rot), queda = 1 - Math.min(1, a.prog || 0); let q = this.vias.get(a.id); if (!q) this.vias.set(a.id, (q = { f: 0 })); q.t = t; q.f += (0.25 + 0.75 * queda - q.f) * Math.min(1, dt * 1.6); if (!dentroV) continue;

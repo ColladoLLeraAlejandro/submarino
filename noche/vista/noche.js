@@ -5,9 +5,10 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { azar, campo, normaliza, textura } from './texturas.js';
 import { vivificar } from './superficies.js';
+import { rayo } from './visibilidad.js';
 import { ASCUA, GOTA } from './particulas.js';
 
-const PI = Math.PI, lim = (x, a, b) => Math.max(a, Math.min(b, x)), dado = (a, b = 0) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
+const CARA = new THREE.Vector3(), PET = new THREE.Vector3(), PI = Math.PI, lim = (x, a, b) => Math.max(a, Math.min(b, x)), dado = (a, b = 0) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
 /** ¿Es la segunda Cota 400? Vale también mientras se baja hacia ella, para tenerla vestida al llegar. */
 export const esVuelta = (e) => !!e?.noche && (e.noche.vuelta ? e.fase !== 'bajada' || e.noche.plan?.[(e.tramo || 0) - 1] === 'vuelta' : e.noche.plan?.[(e.tramo || 0) - 1] === 'vuelta');
 export const AGUA_VUELTA = 0.085;
@@ -60,7 +61,7 @@ const HAZ = {
       acero: [-1, 1].flatMap((s) => [caja(s * (L / 2 + 0.004), 0.105, -0.045, 0.010, 0.022, 0.022, 0.003), caja(s * (L / 2 + 0.004), 0.105, 0.045, 0.010, 0.022, 0.022, 0.003), toro(0.045, 0.0055, 8, 24, PI).rotateZ(PI).rotateY(PI / 2).translate(s * (L / 2 + 0.012), 0.103, 0)]) });
   },
 };
-export const FICHAS = { reclamo: { asa: 0.165, giro: PI / 2 }, botella: { asa: 0.30 }, llave: { asa: 0.004 }, cofre: { dos: 1, asa: 0.10, fondo: 0.05 } };
+export const FICHAS = { reclamo: { asa: 0.165, giro: PI / 2 }, botella: { asa: 0.30, lado: 0.035 }, llave: { asa: 0.004 }, cofre: { dos: 1, asa: 0.10, fondo: 0.05 } };
 const molde = new Map(); export function piezaNoche(cl) { if (!HAZ[cl]) return null; if (!molde.has(cl)) molde.set(cl, HAZ[cl]()); return molde.get(cl).clone(true); }
 
 /** Mete las piezas nuevas con las de objetos.glb, para que todos las encuentren igual y se preparen a la vez en la tarjeta. */
@@ -169,13 +170,20 @@ export class Noche {
     if (g.suelto) return; const d = (a) => Math.atan2(Math.sin(a), Math.cos(a)); if (g.rot != null && (Math.abs(d(yo.rot - g.rot)) > 0.02 || Math.abs(yo.mira - g.mira) > 0.02)) { g.suelto = true; return; }
     const k = 1 - Math.exp(-dt * rapidez); yo.rot += d(rot - yo.rot) * k; yo.mira = (yo.mira || 0) + (mira - (yo.mira || 0)) * k; g.rot = yo.rot; g.mira = yo.mira;
   }
+  // el centro de la flor tal como está dibujada
+  cara(c) {
+    const E = this.ecoV, H = E?.grupo.visible && E.huesos; if (!H?.cabeza) return CARA.set(c.x, 1.7, c.z); H.cabeza.getWorldPosition(CARA); let n = 1;
+    for (let i = 0; i < 7; i++) { const b = H[`pet${i}_2`]; if (b) { CARA.add(b.getWorldPosition(PET)); n++; } } return CARA.divideScalar(n);
+  }
   // choca contigo: la cara se te va hacia él, y el golpe y el acercarse son solo de la imagen. Al que sueltan: del suelo hacia arriba, mirando a quien tiró
   camara(e, yo, dt, t, c) {
     const r = this.roz, q = this.libre; if (yo.puesto || yo.escondido) return null;
     if (q?.mio) { const u = t - q.t0; if (u > 1.6 || (e?.jugadores?.[yo.i]?.estado ?? 'vivo') !== 'vivo') this.libre = null; else { const j = e.jugadores[q.de]; if (j && u > 0.1 && u < 1.3) this.lleva(yo, q.g, Math.atan2(j.z - yo.z, j.x - yo.x), 0.03, 5, dt); const s = lim((u - 0.3) / 0.95, 0, 1), k = s * s * (3 - 2 * s); return { rot: 0, mira: 0, rol: 0.10 * (1 - k) * Math.sin(u * 5 + 1), fov: 0, x: 0, y: Math.min(0, 0.40 + (c.y - 0.40) * k - c.y), z: 0 }; } }
     if (!r?.mio) return null; const u = t - r.t0, E = e?.eco, sigue = !r.fin; r.k += ((sigue ? 1 : 0) - r.k) * (1 - Math.exp(-dt * (sigue ? 17 : r.cogido ? 22 : 4.5))); if (!sigue && r.k < 0.01) { this.roz = null; return null; }
-    if (sigue && E) { r.rot = Math.atan2(E.z - yo.z, E.x - yo.x); if (u < 0.6) this.lleva(yo, r.g, r.rot, 0.13, 15, dt); } const golpe = Math.exp(-u * 5) * Math.sin(Math.min(1, u * 9) * PI * 0.5), s = 0.010 * r.k;
-    return { rot: s * Math.sin(t * 27), mira: 0.20 * golpe + s * Math.sin(t * 33 + 1), rol: 0.16 * golpe + 0.03 * r.k, fov: -10 * r.k + 9 * golpe, x: -Math.cos(r.rot) * (0.10 * r.k + 0.10 * golpe), y: -0.05 * golpe, z: -Math.sin(r.rot) * (0.10 * r.k + 0.10 * golpe) };
+    // se le busca la cabeza dibujada (eco.js lo aparta), y la imagen se echa atrás lo que deje la pared
+    if (sigue && E) { const h = this.cara(E), d = Math.max(0.4, Math.hypot(h.x - yo.x, h.z - yo.z)); r.rot = Math.atan2(h.z - yo.z, h.x - yo.x); r.d = d; if (u < 1.1) this.lleva(yo, r.g, r.rot, lim(Math.atan2(h.y - c.y, d + 0.25), -0.3, 0.5), 15, dt); if (r.atras == null) r.atras = this.L ? lim(rayo(this.L.mapa, yo.x, yo.z, -Math.cos(r.rot), -Math.sin(r.rot), () => 0, 0.9, 1) - 0.3, 0, 0.32) : 0; }
+    const golpe = Math.exp(-u * 5) * Math.sin(Math.min(1, u * 9) * PI * 0.5), s = 0.010 * r.k, at = (r.atras || 0) * r.k;
+    return { rot: s * Math.sin(t * 27), mira: 0.20 * golpe + s * Math.sin(t * 33 + 1), rol: 0.16 * golpe + 0.03 * r.k, fov: 9 * golpe - r.k * (7 + 9 * lim(u / 2.6, 0, 1)), x: -Math.cos(r.rot) * at, y: -0.05 * golpe, z: -Math.sin(r.rot) * at };
   }
   // segundos desde que el Eco soltó a este (o -1): se queda en el suelo y tarda en ponerse de pie
   caido(i, t) { const u = this.libres.has(i) ? t - this.libres.get(i) : -1; return u < 1.5 ? u : -1; }
@@ -183,6 +191,7 @@ export class Noche {
   retro(i, t) { const r = this.roz; if (!r || r.i !== i || r.fin) return 0; const u = t - r.t0; return Math.min(1, u * 9) * (0.42 + 0.58 * Math.exp(-u * 3)) + 0.03 * Math.sin(t * 41); }
   agua(L) { return L.vuelta ? AGUA_VUELTA : -9; }
   pintar(e, yo, dt, t, L, otros) {
+    this.L = L; this.ecoV = otros?.eco;
     const llevaba = this.presa; this.presa = ['coge', 'arrastra'].includes(e.eco?.estado) ? e.eco.presa ?? llevaba : null;
     if (!e.noche && !e.sucesos?.length) return []; if ((e.noche && L.id === 'sub' && !L.brotesNoche) || (L.id === 'cota400' && !L.vuelta && e.noche?.vuelta)) this.vestir(L, e);
     const S = e.sucesos || []; if (this.n < 0) this.n = S.length ? S[S.length - 1].n : 0; if (S.length && S[S.length - 1].n < this.n - 45) this.n = 0;
@@ -198,7 +207,7 @@ export class Noche {
       else if (s.tipo === 'nervio') this.temblar(L.id === 'sub' ? 1.2 : 0.8);
     }
     const sueltas = [];
-    if (this.roz) { const r = this.roz, c = e.eco || {}, u = t - r.t0, v = e.jugadores?.[r.i]; if (!r.fin && (c.estado !== 'escucha' || c.lugar !== L.id || u > 4.5) && u > 0.25) { r.fin = true; r.cogido = c.estado === 'coge'; } if (!r.fin && v) { const x = r.mio ? yo.x : v.x, z = r.mio ? yo.z : v.z; this.fRoce.pos.set(x + (c.x - x) * 0.35, 1.45, z + (c.z - z) * 0.35); this.fRoce.cd = 0.55 * Math.min(1, u * 6); sueltas.push(this.fRoce); } else if (r.fin && !r.mio) this.roz = null; }
+    if (this.roz) { const r = this.roz, c = e.eco || {}, u = t - r.t0, v = e.jugadores?.[r.i]; if (!r.fin && (c.estado !== 'escucha' || c.lugar !== L.id || u > 4.5) && u > 0.25) { r.fin = true; r.cogido = c.estado === 'coge'; } if (!r.fin && v) { const x = r.mio ? yo.x : v.x, z = r.mio ? yo.z : v.z; const h = this.cara(c); this.fRoce.pos.set(x + (h.x - x) * 0.35, 1.25, z + (h.z - z) * 0.35); this.fRoce.cd = 0.6 * Math.min(1, u * 6); sueltas.push(this.fRoce); } else if (r.fin && !r.mio) this.roz = null; }
     // el hilo pisado se enciende bajo la bota y la luz se va corriendo hacia él
     if (this.tira) { const q = this.tira, u = t - q.t0; if (u > 1.6) this.tira = null; else { const m = Math.max(0, u - 0.25) * 5; this.fHilo.pos.set(q.x + q.dx * m, 0.22, q.z + q.dz * m); this.fHilo.cd = 3.2 * Math.min(1, u * 20) * Math.exp(-u * 1.9) * (0.75 + 0.25 * Math.sin(u * 44)); sueltas.push(this.fHilo); } }
     // algo enorme pasa por encima, de popa a proa: va soltando el óxido del techo, las lámparas ceden a su paso y al final tapa los faros

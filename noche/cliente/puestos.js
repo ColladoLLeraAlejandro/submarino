@@ -3,7 +3,7 @@
 const lim = (v, a, b) => (v < a ? a : v > b ? b : v), PI2 = Math.PI * 2;
 export const angulo = (d) => { d %= PI2; return d > Math.PI ? d - PI2 : d < -Math.PI ? d + PI2 : d; };
 export const suave = (k) => k * k * k * (k * (k * 6 - 15) + 10);
-export const PUESTOS = { timon: { d: 0.78, y: 1.2, giro: 1.5, alza: 0.75 }, profundidad: { d: 0.8, y: 1.22, giro: 1.4, alza: 0.7 }, mapa: { d: 0.55, y: 1.52, giro: 0.6, alza: 0.4 }, escucha: { d: 0.62, y: 1.16, giro: 1.2, alza: 0.6 }, energia: { d: 0.62, y: 1.5, giro: 0.7, alza: 0.55 } };
+export const PUESTOS = { timon: { d: 0.78, y: 1.2, giro: 1.5, alza: 0.75 }, profundidad: { d: 0.8, y: 1.22, giro: 1.4, alza: 0.7 }, mapa: { d: 0.55, y: 1.52, giro: 0.6, alza: 0.4 }, escucha: { d: 0.62, y: 1.16, giro: 1.2, alza: 0.6 }, energia: { d: 1.02, y: 1.46, giro: 0.7, alza: 0.55 } };
 export const PALANCAS = ['motor', 'luces', 'bomba', 'escucha'], TOPE = { motor: 2, luces: 1, bomba: 1, escucha: 1 };
 const ESCONDITE = { taquilla: 1.5, trajes: 1.5, cama: 0.34, litera: 0.34, mesa: 0.55, manta: 0.5, hueco: 0.72 };
 export function posturaPuesto(c) { const p = PUESTOS[c.tipo], y = p.y; const obj = Math.atan2((c.y ?? 1) - y + 0.12, p.d); return { x: c.x + Math.cos(c.rot) * p.d, z: c.z + Math.sin(c.rot) * p.d, y, rot: c.rot + Math.PI, mira: c.tipo === 'timon' || c.tipo === 'profundidad' ? 0.02 : c.tipo === 'mapa' ? -0.62 : obj * 0.6, rol: 0, fov: c.tipo === 'timon' ? 74 : 66, giro: p.giro, alza: p.alza }; }
@@ -28,12 +28,13 @@ export function crearAsiento() {
 
 // El manejo, siempre analógico. Devuelve los mandos que han cambiado ([k, valor]) y deja en h lo que la vista y el sonido pintan.
 export function crearManejo() {
-  const h = { tipo: null, timon: 0, planos: 0, palanca: 0, giro: 0, energia: null, mano: 0 }, mandado = {}, t0 = {};
+  const h = { tipo: null, timon: 0, planos: 0, palanca: 0, cual: null, niega: null, giro: 0, energia: null, mano: 0 }, mandado = {}, t0 = {};
   return { h,
-    empezar(tipo, sub) { Object.assign(h, { tipo, timon: sub.timon || 0, planos: sub.planos || 0, giro: h.giro || 0, energia: { ...sub.energia }, mano: 0 }); },
-    dejar() { h.tipo = null; h.mano = 0; },
+    empezar(tipo, sub) { Object.assign(h, { tipo, timon: sub.timon || 0, planos: sub.planos || 0, giro: h.giro || 0, energia: { ...sub.energia }, mano: 0, cual: null, niega: null }); this.tiron = 0; },
+    dejar() { h.tipo = null; h.mano = 0; h.cual = null; h.niega = null; },
     // ent: la entrada; devuelve true en ent.comido si el ratón se ha gastado en el mando
-    mover(ent, sub, dt, t) {
+    // porque(k, v): por qué no se puede poner la palanca k en v, o nada si se puede
+    mover(ent, sub, dt, t, porque = () => '') {
       const manda = [], pon = (k, v, cada = 0.05) => { v = Math.round(v * 1000) / 1000; if (mandado[k] === v || t - (t0[k] ?? -9) < cada) return; mandado[k] = v; t0[k] = t; manda.push([k, v]); }, agarra = ent.clicMantenido;
       if (h.tipo === 'timon' || h.tipo === 'profundidad') {
         // el volante pesa: se empuja, y al soltarlo vuelve solo muy despacio. Agarrado con el ratón, se gira arrastrando.
@@ -52,9 +53,17 @@ export function crearManejo() {
         for (const k of PALANCAS) if (k !== act || t - (t0['m' + k] ?? -9) > 0.22) h.energia[k] += ((e[k] ?? 0) - h.energia[k]) * Math.min(1, dt * 14);
         if (Math.abs(ent.ax) > 0.6) { if (t - (t0.salto ?? -9) > 0.28) { h.palanca = lim(h.palanca + Math.sign(ent.ax), 0, 3); t0.salto = t; } } else t0.salto = -9;
         if (agarra) h.barra = h.palanca; else if (ent.giro && !ent.conMando) { h.barra = lim((h.barra ?? h.palanca) + ent.giro * 2.6, -0.4, 3.4); h.palanca = lim(Math.round(h.barra), 0, 3); }
-        const k = PALANCAS[h.palanca], sube = (agarra ? ent.alza * 1.6 : 0) + (Math.abs(ent.az) > 0.15 ? ent.az * dt * 2.2 : 0) - ent.rueda * 0.6;
+        const k = PALANCAS[h.palanca], va = e[k] ?? 0; h.cual = k;
+        if (agarra) this.tiron = (this.tiron || 0) + Math.abs(ent.alza); const clic = !agarra && this.antes && this.tiron < 0.03; if (!agarra) this.tiron = 0; this.antes = agarra;
+        // la E, el botón o un clic: una muesca más; si ya está a tope o no hay para más, abajo
+        if (((ent.usar?.toque && !ent.clicMantenido && !clic) || clic) && !ent.conDedos) { const no = va < TOPE[k] ? porque(k, va + 1) : 'tope'; if (no && !va) { h.niega = { k, por: no, t }; h.energia[k] = 0.4; t0['m' + k] = t; } else { delete mandado[k]; pon(k, no ? 0 : va + 1, 0); h.energia[k] = no ? 0 : va + 1; t0['m' + k] = t + 0.25; } }
+        const sube = (agarra ? ent.alza * 1.6 : 0) + (Math.abs(ent.az) > 0.15 ? ent.az * dt * 2.6 : 0) - ent.rueda * 0.6;
         if (agarra) ent.giro = ent.alza = 0; else ent.giro *= 0.35; h.mano = Math.min(1, h.mano + dt * 2);
-        if (sube) { h.energia[k] = lim(h.energia[k] + sube * (TOPE[k] === 2 ? 1.3 : 1), 0, TOPE[k]); t0['m' + k] = t; const v = Math.round(h.energia[k]); if (v !== (e[k] ?? 0)) { delete mandado[k]; pon(k, v, 0.2); } }
+        if (sube) {   // a pulso. Si no hay para tanto, sube un poco, hace tope y al soltarla cae
+          const no = sube > 0 && va < TOPE[k] ? porque(k, va + 1) : ''; h.energia[k] = lim(h.energia[k] + sube * (TOPE[k] === 2 ? 1.3 : 1), 0, no ? va + 0.4 : TOPE[k]); t0['m' + k] = t; if (no && h.energia[k] > va + 0.3) h.niega = { k, por: no, t };
+          const v = Math.round(h.energia[k]); if (v !== va) { delete mandado[k]; pon(k, v, 0.2); }
+        }
+        if (h.niega && (t - h.niega.t > 2.6 || (!sube && !porque(h.niega.k, (e[h.niega.k] ?? 0) + 1)))) h.niega = null;   // se calla en cuanto ya hay sitio
       }
       return manda;
     } };

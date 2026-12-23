@@ -59,7 +59,7 @@ export class Luces {
     if (t < f.hasta || this.golpe > 0.05) m *= Math.random() < 0.55 ? 0.25 + 0.5 * Math.random() : 1;
     const meta = base * m * (1 - 0.05 * (0.5 + 0.5 * Math.sin(t * 0.9 + id.length))); f.v += (meta - f.v) * Math.min(1, dt * (meta < f.v ? 26 : 13)); return f.v;
   }
-  pintar({ base = 1, e, yo, dt, t, camara, salas, lugar, visibles, sueltas, lejosPared, cuerpo = 1, trajeEnPecio, boca = null }) {
+  pintar({ base = 1, e, yo, dt, t, camara, salas, lugar, visibles, sueltas, lejosPared, cuerpo = 1, trajeEnPecio, boca = null, roce = false }) {
     this.chispazo = Math.max(0, this.chispazo - dt * 7); this.golpe = Math.max(0, this.golpe - dt * 1.6);
     // linterna: sigue a la cabeza con un pelo de retraso y tiembla al andar
     const j = e.jugadores?.[yo.i], enc = j && j.linterna && !['cogido', 'capullo', 'perdido'].includes(j.estado) ? 1 : 0; this.encendida += (enc - this.encendida) * Math.min(1, dt * 22);
@@ -67,7 +67,7 @@ export class Luces {
     const l = this.linterna; v.set(0.13, -0.18, -0.10).applyQuaternion(camara.quaternion); if (boca) l.position.copy(boca); else l.position.copy(camara.position).add(v);
     const an = yo.andando ? 1 : 0.25; q1.copy(this.giro); v.copy(ADEL); v.x += -0.035 + Math.sin(t * 4.3) * 0.006 * an + Math.sin(t * 1.1) * 0.004; v.y += 0.012 + Math.sin(t * 8.6) * 0.006 * an + Math.sin(t * 0.8) * 0.004; v.applyQuaternion(q1).normalize(); l.target.position.copy(l.position).add(v); this.dir = v.clone();
     this.cerca += (Math.min(1, Math.max(0.10, cuerpo), Math.max(0.16, Math.pow(lejosPared / 3.0, 1.35))) - this.cerca) * Math.min(1, dt * 6);
-    const pilas = 0.985 + 0.015 * Math.sin(t * 37) * Math.sin(t * 3.1); l.intensity = (trajeEnPecio ? 300 : 90) * this.encendida * this.cerca * pilas; l.color.setRGB(1, 0.955, 0.86); l.shadow.autoUpdate = this.sombra !== false && l.intensity > 0.5;
+    const pilas = 0.985 + 0.015 * Math.sin(t * 37) * Math.sin(t * 3.1); l.intensity = (trajeEnPecio ? 300 : 90) * this.encendida * this.cerca * pilas * (this.kRoce = (this.kRoce ?? 1) + ((roce && trajeEnPecio ? 0.3 : 1) - (this.kRoce ?? 1)) * Math.min(1, dt * 9)); l.color.setRGB(1, 0.955, 0.86); l.shadow.autoUpdate = this.sombra !== false && l.intensity > 0.5;
     // las de los demás
     const vivos = (e.jugadores || []).map((o, i) => ({ o, i })).filter(({ o, i }) => i !== yo.i && o.lugar === yo.lugar && o.linterna && (o.estado === 'vivo' || o.estado === 'escondido')).map((q) => Object.assign(q, { d: Math.hypot(q.o.x - camara.position.x, q.o.z - camara.position.z) - (this.otras.some((s) => s.userData.de === q.i) ? 1.2 : 0) })).sort((a, b) => a.d - b.d);
     const caben = Math.min(this.tope ?? 3, Math.max(0, (e.jugadores?.length || 1) - 1)); { const son = vivos.slice(0, caben), sin = son.filter((q) => !this.otras.some((s) => s.userData.de === q.i)); for (const s of this.otras) if (!son.some((q) => q.i === s.userData.de)) { const q = sin.shift(); s.userData.de = q ? q.i : null; s.userData.v = 0; s.userData.p = s.userData.d = null; } }   // las tres más cercanas; cada foco sigue con quien estaba y el que cambia entra fundiendo

@@ -77,8 +77,8 @@ export function pasoParada(e, dt, mapas) {
   else if (id === 'cota400' && c.lugar === 'fuera' && dentro.length && (e.noche ? t > 140 || (r.gen && e.t > r.tgen + 25) : t > 95 || (r.gen && t > r.tgen + 8))) entrar(e, mapas, dentro);
   // La fosa aprieta a quien se entretiene
   const lim_ = e.noche ? 780 : id === 'carmela' ? 300 : 420; if (t > lim_ && e.modo !== 'aprender') { e.sub.casco = Math.max(e.noche ? Math.min(45, e.sub.casco) : 1, e.sub.casco - dt * 0.05); if (e.t > (r.tcr || 0)) { r.tcr = e.t + entre(e, 14, 24); suceso(e, 'casco', { u: red(azar(e)), fuerza: 0.5 }); } }
-  // El corazón late mientras se lleva encima: se oye a 4 m. En el suelo, calla
-  if (r.despierto && e.t > (r.tlat || 0)) { r.tlat = e.t + 2.6; const o = e.objetos.find((q) => q.tipo === 'corazon'); if (o && o.de != null) { const p = e.jugadores[o.de]; ruido(e, mapas, p.lugar, p.x, p.z, 4, 'corazon', { calla: true }); } }
+  // El corazón late mientras se lleva encima: se oye a 4 m. En el suelo, calla; y en pleno roce, de quien sea, también: si no, quedarse quieto no salvaría
+  if (r.despierto && e.t > (r.tlat || 0)) { r.tlat = e.t + 2.6; const o = e.objetos.find((q) => q.tipo === 'corazon'); if (o && o.de != null && !r.eco.roce) { const p = e.jugadores[o.de]; ruido(e, mapas, p.lugar, p.x, p.z, 4, 'corazon', { calla: true }); } }
 }
 function entrar(e, mapas, dentro) {   // por la entrada más apartada de la gente
   const l = mapas[e.parada].entradas.slice().sort((a, b) => Math.min(...dentro.map((j) => dist(j, b))) - Math.min(...dentro.map((j) => dist(j, a))));
@@ -115,7 +115,7 @@ export function objetivo(e) {
 }
 export const TEXTO = {
   llaves: 'Dos llaves para la cámara', girar: 'Girad una cada uno, casi a la vez', girarsolo: 'Gira las dos: aguantan 40 segundos', girarotro: 'Hace falta otro: que baje a girar la segunda', cofre: 'Sacad el cofre', nervios: 'Cortad los nervios del barco',
-  estante: 'Está a bordo: dejadlo en el estante', abretapa: 'Abrid la tapa del pozo', botellas: 'Traed las botellas de aire', decidir: 'Tirad el corazón, o aguantad', caida: '',
+  estante: 'Está a bordo: dejadlo en el estante', abretapa: 'Abrid la tapa: palanca del pozo', botellas: 'Traed las botellas de aire', decidir: 'Tirad el corazón, o aguantad', caida: '',
   baliza: 'Seguid la baliza', silencio: 'Silencio: que se suelte', echar: 'Llevadlo al pozo con ruido', tapa: '¡Cerrad la tapa!', baterias: 'Traed las baterías', generador: 'Arrancad el generador', cintas: 'Traed la cinta y la batería',
   palanca: 'Soltad la palanca', corazon: 'Arrancad el corazón', huir: 'Al barco con el corazón', rescatar: 'Abrid el capullo', volver: 'Volved al barco', caja: 'Volved, o forzad la caja', mejora: 'Elegid una mejora', zarpar: 'Zarpad desde el timón', lastre: 'Soltad el lastre', espantar: 'Un ping: que se suelte', subir: 'Arriba', fin: '',
   'a-timon': 'Siéntate al timón', 'a-ping': 'Lanza un ping', 'a-rumbo': 'Pon rumbo a la baliza', 'a-averia': 'Tapa la vía de agua', 'a-energia': 'Enciende la bomba', 'a-agacha': 'Agáchate y anda sin ruido', 'a-esconder': 'Escóndete', 'a-tapa': 'Abre la tapa del pozo', 'a-bajar': 'Baja por el pozo',

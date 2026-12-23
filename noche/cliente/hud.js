@@ -2,6 +2,7 @@
 // el aire cuando cuenta, y el velo de cuando no eres dueño de ti (cogido, capullo, perdido, golpe).
 import { rombo, enModoMando } from './mando.js';
 import { enModoDedos } from './tactil.js';
+import { sabe } from './ayudas.js';
 const NOMBRE_COSA = (e, i) => e.jugadores[i]?.nombre || 'alguien';
 // lo que oye quien no oye. El Eco imitando se escribe igual que la voz de verdad: tampoco aquí se distingue.
 export function subtitulo(s, e, yo) {
@@ -14,14 +15,16 @@ export function subtitulo(s, e, yo) {
   }
 }
 export function crearHud(raiz) {
-  raiz.innerHTML = `<div class="velo"></div><div class="ruidos"></div><div class="punto"><svg viewBox="-20 -20 40 40"><circle class="via" r="14"/><circle class="aro" r="14" pathLength="1"/><circle class="centro" r="1.3"/></svg></div><p class="accion"></p><p class="paso"></p><p class="objetivo"></p><p class="subtitulo"></p><p class="estado"></p><div class="aire"><i></i><span></span></div><p class="micro">micro cerrado</p><p class="gente-va"></p>`;
+  raiz.innerHTML = `<div class="velo"></div><div class="ruidos"></div><div class="punto"><svg viewBox="-20 -20 40 40"><circle class="via" r="14"/><circle class="aro" r="14" pathLength="1"/><circle class="centro" r="1.3"/></svg></div><p class="accion"></p><p class="paso"></p><p class="objetivo"></p><p class="subtitulo"></p><p class="estado"></p><div class="aire"><span>Aire</span><i></i></div><p class="micro">micro cerrado</p><p class="gente-va"></p>`;
   const $ = (c) => raiz.querySelector('.' + c), el = Object.fromEntries(['velo', 'ruidos', 'punto', 'aro', 'accion', 'objetivo', 'subtitulo', 'estado', 'aire', 'micro', 'paso', 'gente-va'].map((k) => [k, $(k)])), colas = { paso: [], 'gente-va': [] }, puertas = new Set(); let ultObj = '', tObj = 0, tSub = 0, ultAcc = null, ultAro = -1, que = null; const conDedo = (h) => (h.accion?.t === 'puerta' ? 'Toca o mantén' : h.mantener > 0 ? 'Mantén' : 'Toca'), pon = (n, t) => { if (n.textContent !== t) n.textContent = t; };
   const clase = (n, c, si) => { if (n.classList.contains(c) !== si) n.classList.toggle(c, si); };
-  return { que: () => que,
+  let ensena = false; return { que: () => que, ensena: () => ensena,   // ¿hay ya una enseñanza junto al punto?
     // h: lo que dice queHace · k: 0..1 lo que llevas mantenido
-    accion(h, k = 0) {
-      if (h?.accion?.t === 'puerta' && h.puede !== false && (puertas.has(h.accion.id) || puertas.size < 3)) { puertas.add(h.accion.id); h = { ...h, texto: `${h.texto} · mantén: sin golpe` }; }   // solo en las tres primeras
-      const clave = h ? `${h.texto}|${h.puede !== false}|${enModoMando()}|${enModoDedos() && conDedo(h)}` : ''; que = h; if (clave !== ultAcc) { ultAcc = clave; el.accion.replaceChildren(); if (h) { const s = document.createElement('span'); s.className = 'tecla'; if (enModoMando()) s.innerHTML = rombo('abajo'); else s.textContent = enModoDedos() ? conDedo(h) : 'E'; const q = document.createElement('span'); q.textContent = h.texto; el.accion.append(...(h.puede === false || h.sinTecla ? [q] : [s, q])); } clase(el.accion, 'ver', !!h); clase(el.accion, 'no', !!h && h.puede === false); clase(el.punto, 'hay', !!h); }
+    // corto: se ha soltado antes de tiempo algo que hay que mantener
+    accion(h, k = 0, corto = false) {
+      const mant = !!h && h.mantener > 0 && h.puede !== false && !!h.accion && sabe('mantener') < 3; clase(el.accion, 'pide', mant && corto);
+      ensena = mant; if (h?.accion?.t === 'puerta' && h.puede !== false && (puertas.has(h.accion.id) || puertas.size < 3)) { puertas.add(h.accion.id); h = { ...h, texto: `${h.texto} · mantén: sin golpe` }; ensena = true; }   // solo en las tres primeras
+      const clave = h ? `${h.texto}|${h.puede !== false}|${enModoMando()}|${enModoDedos() && conDedo(h)}|${mant}|${!!h.sinTecla}` : ''; que = h; if (clave !== ultAcc) { ultAcc = clave; el.accion.replaceChildren(); if (h) { const s = document.createElement('span'); s.className = 'tecla'; if (enModoMando()) s.innerHTML = rombo(h.tecla?.[1] || 'abajo'); else s.textContent = enModoDedos() ? conDedo(h) : h.tecla?.[0] || 'E'; if (mant && !enModoDedos()) el.accion.append('Mantén '); const q = document.createElement('span'); q.textContent = h.texto; el.accion.append(...(h.puede === false || h.sinTecla ? [q] : [s, q])); } clase(el.accion, 'ver', !!h); clase(el.accion, 'no', !!h && h.puede === false); clase(el.accion, 'aviso', !!h?.aviso); clase(el.punto, 'hay', !!h); }
       k = Math.round(k * 100) / 100; if (k !== ultAro) { ultAro = k; el.aro.style.strokeDashoffset = 1 - k; clase(el.punto, 'va', k > 0); }
     },
     objetivo(s, t, forzar) { if (s !== ultObj || forzar) { ultObj = s; pon(el.objetivo, s); tObj = t; } clase(el.objetivo, 'ver', !!s && t - tObj < 6); },
@@ -31,7 +34,7 @@ export function crearHud(raiz) {
     olvida(k, re) { colas[k] = colas[k].filter((l) => !re.test(l)); if (re.test(el[k].textContent)) el[k]._hasta = Math.min(el[k]._hasta || 0, 0.001); },   // lo de un paso que ya pasó no se queda en la cola
     correr(t) { for (const k in colas) { const c = colas[k], n = el[k]; if (n._hasta > t) continue; clase(n, 'ver', false); if (c.length && !(n._hasta > t - 0.9)) { pon(n, c.shift()); clase(n, 'ver', true); n._hasta = t + 5.5; } } },
     estado(s) { pon(el.estado, s || ''); clase(el.estado, 'ver', !!s); },
-    aire(v) { clase(el.aire, 'ver', v != null); if (v != null) { el.aire.firstChild.style.transform = `scaleX(${Math.max(0, v / 100).toFixed(3)})`; clase(el.aire, 'poco', v < 25); } },
+    aire(v, nombre = true) { clase(el.aire, 'mudo', !nombre); clase(el.aire, 'ver', v != null); if (v != null) { el.aire.lastChild.style.transform = `scaleX(${Math.max(0, v / 100).toFixed(3)})`; clase(el.aire, 'poco', v < 35); } },
     micro(cerrado) { clase(el.micro, 'ver', cerrado); }, punto(si) { clase(el.punto, 'fuera', !si); },
     velo(f, tipo = '') { el.velo.style.opacity = f.toFixed(3); if (el.velo.dataset.tipo !== tipo) el.velo.dataset.tipo = tipo; },
     // el perdido: por dónde ha sonado algo (ángulo respecto a donde mira el Eco) y cuánto

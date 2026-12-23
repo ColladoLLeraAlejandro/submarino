@@ -27,7 +27,8 @@ export function textoGuardada(g, yo) { const { paso, total, nombres = [] } = g.r
 // Lo que se dice al empezar un paso: por cuál vais y lo que debéis. Con el corazón a bordo, que lo paga
 export function lineasPaso(e, reglas) {
   const r = resumen(e, reglas); if (!r) return []; const g = e.noche.plan?.indexOf('gemelo') ?? -1, corazon = (g >= 0 && r.paso > g + 1) || e.objetos?.some((o) => o.tipo === 'corazon' && o.lugar === 'sub');
-  const deuda = r.deuda > 0 ? (corazon && e.noche.final !== 'tirado' ? `Debéis ${miles(r.deuda)}. El corazón lo paga todo` : `Debéis ${miles(r.deuda)}`) : ''; return [textoPaso(r), deuda].filter(Boolean);
+  let porque = false; try { porque = !localStorage.getItem('submarino2-deuda'); localStorage.setItem('submarino2-deuda', '1'); } catch {}   // la primera vez, a quién y por qué
+  const deuda = r.deuda > 0 ? (porque && !corazon ? `Debéis ${miles(r.deuda)} al banco, por este barco. Se paga con lo que saquéis` : corazon && e.noche.final !== 'tirado' ? `Debéis ${miles(r.deuda)}. El corazón lo paga todo` : `Debéis ${miles(r.deuda)}`) : ''; return [textoPaso(r), deuda].filter(Boolean);
 }
 // ¿una mejora o dos? Lo traído en esta parada frente a lo que pide la segunda
 export function segundaMejora(e, tope) {

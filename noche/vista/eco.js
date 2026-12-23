@@ -3,10 +3,11 @@
 // cabeza que busca el ruido, la oreja, las manos en la pared y algún fotograma roto. En lucir() el grupo no se toca: lo coloca quien llama.
 import * as THREE from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
+import { rayo } from './visibilidad.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), lim = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), sua = (a, b, x) => { x = lim((x - a) / (b - a)); return x * x * (3 - 2 * x); };
 const EJE = V(0.62, 0.78, 0).normalize(), GR = Math.PI / 180, red = (a) => Math.atan2(Math.sin(a), Math.cos(a)), COLUMNA = ['torax2', 'cuello1', 'cuello2', 'cuello3', 'cabeza'], REPARTO = [0.12, 0.18, 0.22, 0.24, 0.24];
-const RETRASO = [0.20, 0.14, 0.08, 0.02, 0.0, 0.10, 0.24];
+const LEJOS = 1.38, RETRASO = [0.20, 0.14, 0.08, 0.02, 0.0, 0.10, 0.24];
 const PASOS = ['andar', 'puerta', 'gatas', 'reptar', 'correr', 'arrastra', 'trepa'];
 const ALIAS = { ronda: 'andar', acecha: 'gatas', caza: 'correr', coge: 'agarra', huye: 'correr', lejos: 'cupula', cristal: 'cupula', entra: 'sale_pozo', pozo: 'sale_pozo', conducto: 'reptar' };
 const raiz = new URL('../', import.meta.url).href, mapas = new Map();
@@ -86,8 +87,10 @@ export async function crearEco(cargar) {
     let s = 0, S = 0; for (const k in A) { const c = A[k], q = metas[k] || 0; c.w += (q - c.w) * (dt >= 1 ? 1 : 1 - Math.exp(-dt * vivo)); if (c.w < 0.002 && !q) c.w = 0; s += c.w; if (PASOS.includes(k)) S += c.w * c.S; }
     let sp = 0; for (const k of PASOS) sp += A[k]?.w || 0; if (sp > 0.001) X.fase = (X.fase + avance / Math.max(0.4, S / sp)) % 1; if (X.fase < 0) X.fase += 1;
     for (const k in A) { const c = A[k]; if (PASOS.includes(k)) c.t = X.fase * c.T; else c.t = c.ciclo ? (c.t + Math.min(dt, 0.1)) % c.T : Math.min(c.T, c.t + Math.min(dt, 0.1)); c.a.time = Math.min(c.t, c.T - 1e-4); c.a.setEffectiveWeight(s > 0 ? c.w / s : 0); }
-    mz.update(0);
+    // el mezclador no reescribe un hueso que en el clip no se mueve: sin devolverlo antes, lo añadido a mano se suma cuadro a cuadro (acababa tumbado)
+    for (const [b, q] of limpios) b.quaternion.copy(q); mz.update(0); for (const [b, q] of limpios) q.copy(b.quaternion);
   }
+  const limpios = Object.values(H).filter((b) => b?.quaternion).map((b) => [b, b.quaternion.clone()]);
   const uno = (k) => { if (A[k]) A[k].t = 0; };
 
   // cabeza: orienta el oído hacia un punto de mundo, repartiendo por el cuello
@@ -226,6 +229,11 @@ export async function crearEco(cargar) {
     if (X.roto > 0) { X.roto -= dt; for (const [b, q] of X.rotos) H[b].quaternion.multiply(q); }
   }
 
+  function aparta(e, m, c, v) {
+    const a0 = Math.hypot(c.x - v.x, c.z - v.z) > 0.15 ? Math.atan2(c.z - v.z, c.x - v.x) : c.rot + Math.PI, abre = (p) => (cerrada(e, c.lugar, p) ? 0 : 1); let mejor = null, nota = -9;
+    for (let k = 0; k < 11; k++) { const g = (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.35, dx = Math.cos(a0 + g), dz = Math.sin(a0 + g); let d = LEJOS; for (const l of [-0.3, 0, 0.3]) d = Math.min(d, rayo(m, v.x - dz * l, v.z + dx * l, dx, dz, abre, 0.3, LEJOS + 0.6) - 0.5); const n = d - 0.14 * Math.abs(g); if (n > nota) { nota = n; mejor = { x: v.x + dx * d, z: v.z + dz * d, d }; } }
+    return mejor.d > Math.hypot(c.x - v.x, c.z - v.z) ? mejor : { x: c.x, z: c.z, d: 0 };
+  }
   const PESOS = { escucha: 1, acecha: 0.75, ronda: 0.3, caza: 0.3, golpea: 0.35, huye: 0.2 };
   function pintar(e, yo, dt) {
     const c = e.eco; if (!c || !c.lugar || (c.lugar === 'fuera' ? yo.lugar !== 'sub' : c.lugar !== yo.lugar)) { grupo.visible = false; X.nuevo = true; X.lugar = c?.lugar; return; }
@@ -244,6 +252,8 @@ export async function crearEco(cargar) {
        X.pos.set(P.x, 0, P.z); X.nuevo = false; X.vel = 0; for (const k in A) A[k].w = 0; if (A.sale_pozo) A.sale_pozo.w = 1; }
     let tx = c.x, tz = c.z, trot = c.rot; if (c.estado === 'golpea' && m) { const p = m.puertas.reduce((a, q) => { const d = Math.hypot(q.x - c.x, q.z - c.z); return d < a[1] ? [q, d] : a; }, [null, 2])[0]; if (p) { trot = p.eje === 'x' ? (p.x > c.x ? 0 : Math.PI) : (p.z > c.z ? Math.PI / 2 : -Math.PI / 2); if (p.eje === 'x') { tx = p.x - Math.cos(trot) * 0.70; tz = p.z; } else { tz = p.z - Math.sin(trot) * 0.70; tx = p.x; } } }
     if (c.estado === 'escucha' && m) for (const p of m.puertas) if (cerrada(e, c.lugar, p)) { const ex = p.eje === 'x', d = ex ? p.x - c.x : p.z - c.z, al = Math.abs(ex ? p.z - c.z : p.x - c.x); if (al < 0.5 && Math.abs(d) < 1.3 && (ex ? Math.cos(c.rot) : Math.sin(c.rot)) * Math.sign(d) > 0.5) { if (ex) { tx = p.x - Math.sign(d) * 1.0; tz = p.z; } else { tz = p.z - Math.sign(d) * 1.0; tx = p.x; } } }
+    // roce: las reglas lo tienen encima; en el dibujo rebota hasta donde se le ve la cabeza entera, por el lado con más sitio y sin tocar pared
+    if (X.roce == null || c.estado !== 'escucha') X.sitio = null; else { const v = X.roce === (yo.i ?? 0) ? yo : e.jugadores?.[X.roce]; if (v && v.lugar === c.lugar) { if (!X.sitio && m) X.sitio = aparta(e, m, c, v); if (X.sitio) { tx = X.sitio.x; tz = X.sitio.z; trot = Math.atan2(v.z - X.pos.z, v.x - X.pos.x); } } }
     const primero = X.nuevo; if (X.nuevo) { X.manoL = null; X.pos.set(tx, 0, tz); X.rot = trot; X.vel = 0; X.vr = 0; X.nuevo = false; X.yaw = X.pit = X.vy = X.vp = 0; for (const l in FR) { FR[l].w = 0; FR[l].pl = null; } }
     const ax = X.pos.x, az = X.pos.z; let av = 0;
     if (X.pozo > 0) { X.pozo -= dt; if (A.sale_pozo) A.sale_pozo.t += dt * 0.2; if (X.pozo <= 0) { X.pos.x += Math.cos(X.rot) * 1.84; X.pos.z += Math.sin(X.rot) * 1.84; X.salto = 1; X.prisa = 6; X.humedo = 14; } }
@@ -273,7 +283,7 @@ export async function crearEco(cargar) {
     if (X.lad) { qc.setFromAxisAngle(a4.set(1, 0, 0), X.lad); H.pelvis.quaternion.premultiply(qc); }
     const cam = Math.hypot(yo.x - c.x, yo.z - c.z); rompe(dt, cam < 2.2 || !['ronda', 'escucha'].includes(c.estado));
     const fresco = X.hayMira ? Math.exp(-Math.max(0, X.t - (X.tMira || 0) - 4) / 5) : 0; if (X.hayMira) mirarA(X.mira, (busca ? 1 : PESOS[c.estado] ?? 0.0) * (c.estado === 'coge' ? 0 : 1) * fresco, dt, c.estado === 'escucha' ? 130 : 45, c.estado === 'caza' ? 0.3 : 1.5); else mirarA(X.mira.set(X.pos.x + Math.cos(X.rot + 0.35 * Math.sin(X.t * 0.31)) * 3, 1.4, X.pos.z + Math.sin(X.rot + 0.35 * Math.sin(X.t * 0.31)) * 3), c.estado === 'escucha' ? 0.9 : 0, dt, 45); ponerMira();
-    paredes(m, dt, !bajo && X.pozo <= 0 && dp > 0.9 && (['ronda', 'escucha'].includes(c.estado) || (c.estado === 'acecha' && !X.gatas))); manotazos(m, dt, !bajo && (c.estado === 'caza' || c.estado === 'huye') && X.vel > 1.6); petalos(abre, X.voz, dt); pisadas(X.pozo <= 0); ancla(); mojar(dt, X.pozo > 0, X.vel < 0.08); mira(e, yo, dt, m);
+    paredes(m, dt, !bajo && !(X.sitio && sala && Math.min(sala.x1 - sala.x0, sala.z1 - sala.z0) < 1.6) && X.pozo <= 0 && dp > 0.9 && (['ronda', 'escucha'].includes(c.estado) || (c.estado === 'acecha' && !X.gatas))); manotazos(m, dt, !bajo && (c.estado === 'caza' || c.estado === 'huye') && X.vel > 1.6); petalos(abre, X.voz, dt); pisadas(X.pozo <= 0); ancla(); mojar(dt, X.pozo > 0, X.vel < 0.08); mira(e, yo, dt, m);
   }
   // por el casco: se le ve desde la cúpula. La cúpula la pinta vista/mar.js con lucir()
   function fuera(e, yo, dt) {

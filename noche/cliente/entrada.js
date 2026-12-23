@@ -12,7 +12,9 @@ export function crearEntrada(lienzo, { alPausar, alPerderRaton, alIrse }) {
   const abajo = new Set(), nuevas = new Set(); let dx = 0, dy = 0, rueda = 0, clic = false, clicNuevo = false, fijo = false, activa = false, ultimoSondeo = null, correMando = false;
   let usarAntes = false, usarDesde = 0, usarNace = null, solDesde = null, girado = 0;
   const capturado = () => document.pointerLockElement === lienzo;
-  const capturar = () => { if (!activa || capturado() || enModoDedos()) return; try { const p = lienzo.requestPointerLock({ unadjustedMovement: true }); p?.catch?.(() => { try { lienzo.requestPointerLock()?.catch?.(() => {}); } catch {} }); } catch {} };
+  // Tras soltar el ratón con Escape, el navegador se niega a cogerlo otra vez durante algo más de un segundo: se insiste un rato. Si aun así no, basta un clic
+  let insiste = 0; const capturar = (quedan = 8) => { clearTimeout(insiste); if (!activa || capturado() || enModoDedos()) return; const falla = () => { clearTimeout(insiste); if (quedan > 0) insiste = setTimeout(() => capturar(quedan - 1), 300); };
+    try { const p = lienzo.requestPointerLock({ unadjustedMovement: true }); p?.catch?.(() => { try { lienzo.requestPointerLock()?.catch?.(falla); } catch { falla(); } }); } catch { falla(); } };
   const enCampo = (ev) => /^(INPUT|TEXTAREA|SELECT)$/.test(ev.target?.tagName || '');
   // lo que se pulsa, venga de una tecla o de un botón de la pantalla
   const pulsa = (k) => { abajo.add(k); nuevas.add(k); if (k === 'agacharFijo') fijo = !fijo; else if (k === 'agachar') fijo = false; };
@@ -38,8 +40,9 @@ export function crearEntrada(lienzo, { alPausar, alPerderRaton, alIrse }) {
     r.mando = m;
     if (!activa) { dx = dy = rueda = 0; nuevas.clear(); clicNuevo = false; usarAntes = true; usarNace = null; return r; }
     let otra = false; const h = (k) => abajo.has(k), n = (k) => nuevas.has(k), l = m?.l, b = l?.b || {}, bn = (k) => !!m?.nuevos.includes(k);
-    r.ax = (h('d') ? 1 : 0) - (h('a') ? 1 : 0); r.az = (h('w') ? 1 : 0) - (h('s') ? 1 : 0); r.giro = dx * s; r.alza = -dy * s * inv; r.rueda = rueda;
-    r.correr = h('correr'); r.ladear = (h('r') ? 1 : 0) - (h('q') ? 1 : 0); let usar = h('usar') || clic;
+    const hn = (k) => (h(k) || n(k) ? 1 : 0);   // un toque más corto que un cuadro también cuenta
+    r.ax = hn('d') - hn('a'); r.az = hn('w') - hn('s'); r.giro = dx * s; r.alza = -dy * s * inv; r.rueda = rueda;
+    r.correr = h('correr'); r.ladear = hn('r') - hn('q'); let usar = h('usar') || clic;
     if (d.x || d.y) { r.ax = d.x; r.az = d.y; } r.giro += d.giro * ajustes.sensibilidad * roce; r.alza += d.alza * ajustes.sensibilidad * roce * inv; r.correr ||= d.corre; r.cruzV = (n('motorMas') ? 1 : 0) - (n('motorMenos') ? 1 : 0);
     if (l) {
       if (!r.ax && !r.az) { r.ax = l.lx; r.az = -l.ly; }
