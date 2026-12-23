@@ -38,15 +38,18 @@ export function lineaResultado({ P, medida, marcha, nivel, micro, callado }) {
 // ---------- el ordenador ----------
 // Mide cuadros de verdad con el fondo del menú (juego.js lo pinta a todo ritmo mientras tanto). Si no llega, baja un punto y vuelve a mirar, dos veces como mucho.
 export function crearMedida(vista, { fija = false } = {}) {
-  const M = { software: SOFTWARE.test(equipo().tarjeta), estado: 'espera', bajado: 0, fps: 0 }; let t = 0, k = 0, malos = 0, calma = 0.8, esperado = 0, de = -1; const NIV = ['baja', 'media', 'alta', 'máxima'], cual = () => NIV.indexOf(vista.medidas?.().nivel);
+  const M = { software: SOFTWARE.test(equipo().tarjeta), estado: 'espera', bajado: 0, fps: 0 }; let t = 0, l = [], calma = 0.8, esperado = 0, de = -1; const NIV = ['baja', 'media', 'alta', 'máxima'], cual = () => NIV.indexOf(vista.medidas?.().nivel);
   M.midiendo = () => M.estado === 'mide';
-  M.pedir = (cargado, dt) => { if (M.estado !== 'espera') return; esperado += dt; if (cargado || esperado > ESPERA) { M.estado = 'mide'; de = cual(); t = k = malos = 0; calma = 0.8; } };
+  M.pedir = (cargado, dt) => { if (M.estado !== 'espera') return; esperado += dt; if (cargado || esperado > ESPERA) { M.estado = 'mide'; de = cual(); l = []; t = 0; calma = 0.8; } };
+  // dt, el de verdad, sin recortar. Manda el cuadro de en medio: un tirón suelto no cuenta, ir lento siempre sí, y acaba siempre
   M.cuadro = (dt) => {
-    if (M.estado !== 'mide') return; if (dt >= 0.099) { calma = Math.max(calma, 0.3); if ((M.saltos = (M.saltos || 0) + 1) < 12) return; } if (calma > 0) { calma -= dt; return; } t += dt; k++; if (dt > 0.026) malos++; if (t < MIDE) return;
-    M.fps = k / t; const flojo = M.fps < 46 || malos / k > 0.35, nivel = cual(); if (nivel >= 0 && nivel < de) M.bajado = Math.max(M.bajado, 1);   // la vista también se baja sola
-    if (flojo && !fija && nivel > 0 && M.bajado < 2) { M.bajado++; recordar(nivel - 1); try { vista.calidad?.(nivel - 1); } catch (err) { console.warn('[previa] calidad', err); } t = k = malos = 0; calma = 0.8; return; }
+    if (M.estado !== 'mide') return; if (calma > 0) { calma -= dt; return; } l.push(dt); t += dt; if (t < MIDE || l.length < 4) return;
+    const o = [...l].sort((a, b) => a - b), medio = o[o.length >> 1], sin = l.length > 8 ? t - o.at(-1) : t, n = l.length > 8 ? l.length - 1 : l.length; M.fps = n / sin;
+    const flojo = M.fps < 46 || l.filter((x) => x > 0.026).length / l.length > 0.35, nivel = cual(); if (nivel >= 0 && nivel < de) M.bajado = Math.max(M.bajado, 1);   // la vista también se baja sola
+    if (flojo && !fija && nivel > 0 && M.bajado < 2) { const golpe = medio > 0.05, a = golpe ? 0 : nivel - 1; M.bajado++; recordar(a); try { golpe && vista.socorro ? vista.socorro() : vista.calidad?.(a); } catch (err) { console.warn('[previa] calidad', err); } l = []; t = 0; calma = 0.8; return; }
     M.flojo = flojo; M.estado = 'hecho';
   };
+  M.deGolpe = () => { M.bajado = Math.max(1, M.bajado); if (M.estado === 'mide') { l = []; t = 0; calma = 0.8; } };   // la ha bajado el socorro: se vuelve a mirar
   M.texto = () => (M.software ? SIN_GRAFICA : M.estado !== 'hecho' ? 'Mirando cómo va…' : M.flojo ? 'Va justo. Cierra otras pestañas y programas' : M.bajado ? 'Irá justo: lo he puesto más ligero' : 'Va bien');
   return M;
 }

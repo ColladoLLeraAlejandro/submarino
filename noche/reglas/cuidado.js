@@ -46,7 +46,7 @@ export function loQueToca(e, mapas) {
   if (o === 'estante') { const s = e.objetos.find((q) => q.lugar === 'sub' && q.de == null && !q.puesto && q.tipo !== 'llave' && obliga(q)); return en('sub', s); }
   if (e.sub.tapa) return sub('tapa'); if (lleva) return lleva.lugar === 'sub' ? sub('estante') : aqui('subida');
   if (id === 'grieta') { const l = mapas.grieta.cosas.filter((c) => c.tipo === 'nervio' && !e.puertas.grieta[c.id].abierta); return en(id, l[0]); }
-  if (id === 'perla') { const P = e.puertas.perla, li = cerraduras(mapas).filter((c) => !P[c.id].puesta); if (o === 'girar') return en(id, cerraduras(mapas)[0]); if (o === 'llaves') { const k = e.objetos.find((q) => q.tipo === 'llave' && q.de == null); return k ? en(k.lugar, k) : en(id, li[0]); } }
+  if (id === 'perla') { const P = e.puertas.perla, li = cerraduras(mapas).filter((c) => !P[c.id].puesta); if (o?.startsWith('girar')) return en(id, cerraduras(mapas)[0]); if (o === 'llaves') { const k = e.objetos.find((q) => q.tipo === 'llave' && q.de == null); return k ? en(k.lugar, k) : en(id, li[0]); } }
   if (o === 'generador' || o === 'palanca') return aqui(o); if (o === 'corazon' && !e.r.sacado) return aqui('corazon');
   const suelto = e.objetos.filter((q) => obliga(q) && !q.puesto && q.de == null).sort((a, b) => dist(a, mapas[id].salida) - dist(b, mapas[id].salida))[0]; if (suelto) return en(suelto.lugar, suelto);
   if (id === 'cota400' && !e.r.sacado) return aqui('cinta'); return aqui(id === 'gemelo' ? 'corazon' : 'subida');

@@ -9,7 +9,7 @@ import { crearPartida, codigoNuevo, limpiarCodigo, limpiarNombre } from './parti
 import { crearAsiento, crearManejo, posturaPuesto, posturaEscondite, angulo, PUESTOS } from './puestos.js';
 import { crearBanco, EFECTO } from './banco.js';
 import { crearRegistro } from './registro.js';
-import { crearCalidad, nivelInicial, recordar } from './calidad.js';
+import { crearCalidad, crearSocorro, nivelInicial, recordar } from './calidad.js';
 import { ajustes, ajustar, alAjustar } from './ajustes.js';
 import { oirme, pedirMicro, estadoMicro, flujoMicro, vozAhora, callar, fingirVoz } from './micro.js';
 import * as mando from './mando.js';
@@ -60,7 +60,8 @@ export async function empezar(q) {
   try { vista = await cargarVista($m, { calidad: nivel0, porDetras: true, alCargar: (f, que) => pant.cual === 'cargando' && pant.cargando(Number(f) || 0, que) }, mapas); } catch (err) { return pant.noCarga(err); }
   sonido = await cargarSonido(); cine = await cargarCine(vista, sonido);
   const lienzo = vista.renderer?.domElement || $m, calidad = crearCalidad(vista, q.get('calidad'), nivel0), banco = crearBanco(vista, mapas), registro = crearRegistro(cine, vista, { calidad, ...(q.get('bot') ? { enviar: false } : {}) });
-  medida = crearMedida(vista, { fija: q.get('calidad') != null });
+  medida = crearMedida(vista, { fija: calidad.fija });
+  const socorro = crearSocorro(() => { if (calidad.nivel === 0 && !vista.medidas?.().muestras) return; console.warn('[cliente] va a tirones: calidad baja de golpe'); recordar(0); medida.deGolpe?.(); vista.socorro ? vista.socorro() : vista.calidad?.(0); }, { cargando: () => !(listo.resto && listo.cine !== undefined) });
   const entrada = crearEntrada(lienzo, { alPausar: () => { if (enCine) return P?.solo ? cine.saltar?.(true) : cine.saltar?.(); pausar(); }, alIrse: () => { if (!enCine) pausar(); }, alPerderRaton: () => { if (pantalla === 'juego' && !pausa && !enCine && !mando.enModoMando()) pausar(); } });
   if (quedaPor().length) console.warn('[cliente] van con sustituto: ' + quedaPor().join(', '));
 
@@ -170,7 +171,9 @@ export async function empezar(q) {
   function jugar(e, ent, t, dt) {
     const j = P.e.jugadores[P.yoI]; if (!j) return; yo.i = P.yoI; const est = j.estado, m = mapas[yo.lugar];
     if (j.lugar !== yo.lugar) { colocar(yo, j); vista.lugar?.(j.lugar); corte = 1; lejos = 0; puestoLocal = null; asiento.ir(null, null, yo.camara, 0.01); }
-    if (est !== estadoAntes) { if (est === 'vivo') { const r = yo.rot; colocar(yo, { ...j, rot: estadoAntes === 'escondido' ? r : j.rot }); entrada.levantar(); } if (est !== 'vivo') { puestoLocal = null; mant = null; } estadoAntes = est; }
+    if (est !== estadoAntes) { if (est === 'vivo') { const r = yo.rot; colocar(yo, { ...j, rot: estadoAntes === 'escondido' ? r : j.rot });
+      if (estadoAntes === 'cogido') { const s = P.e.sucesos.findLast((q) => q.tipo === 'suelta' && q.fuerte && P.e.t - q.t < 2), de = s && s.i !== P.yoI && P.e.jugadores[s.i]; yo.mira = 0; if (de && de.lugar === j.lugar) yo.rot = Math.atan2(de.z - j.z, de.x - j.x); }   // recién soltado: la cabeza baja del techo y mira a quien se lo ha tirado
+      entrada.levantar(); } if (est !== 'vivo') { puestoLocal = null; mant = null; } estadoAntes = est; }
     yo.escondido = est === 'escondido' ? j.escondite : null; yo.usando = est === 'vivo' ? puestoLocal || j.usando : null; yo.lleva = j.lleva; yo.estado = est; const llevo = j.lleva && P.e.objetos.find((o) => o.id === j.lleva), peso = llevo?.peso || 0;
     if (ent.conMando && ent.linterna && manejo.h.tipo === 'timon') { ent.linterna = false; ent.golpear = true; }
     const c = yo.usando && cosa(yo.usando), tipo = c && !mant && (PUESTOS[c.tipo] && (c.tipo !== 'timon' || e.fase !== 'parada')) && !e.averias?.some((a) => a.cosa === c.id) ? c.tipo : null;
@@ -252,7 +255,7 @@ export async function empezar(q) {
   // ================= el bucle =================
   let antes = performance.now(), tFondo = 0, fallos = 0, ultLugar = '';
   function cuadro(ahora) {
-    if (perdida) return; requestAnimationFrame(cuadro); if (enModoDedos() && ahora - antes < 10.5) return;   /* en un móvil de 120 o 144 imágenes por segundo se pinta la mitad: gasta y calienta menos */ const dt = Math.min(0.1, Math.max(0.001, (ahora - antes) / 1000)), t = ahora / 1000; antes = ahora;
+    if (perdida) return; requestAnimationFrame(cuadro); if (enModoDedos() && ahora - antes < 10.5) return;   /* en un móvil de 120 o 144 imágenes por segundo se pinta la mitad: gasta y calienta menos */ const real = (ahora - antes) / 1000, dt = Math.min(0.1, Math.max(0.001, real)), t = ahora / 1000; antes = ahora; if (!calidad.fija) socorro.cuadro(real, !document.hidden && pantalla !== 'cargando');
     try {
       const cual = pant.cual, ent = entrada.leer(t, dt, { roce: apunta ? 0.7 : 1 }), panel = mando.panelAbierto(), idM = ent.mando ? `${ent.mando.gp.index}|${ent.mando.gp.id}` : ''; if (idM !== menuPanel.de) { menuPanel.de = idM; menuPanel.listo = false; } if (panel) { mando.manejarPanel(ent.mando, navigator.getGamepads ? [...navigator.getGamepads()] : [], ahora) && menuPanel(ent.mando, t); } else { menuPanel.listo = !!idM; if (cual && pant.cual) pant.mando(ent.mando, t); } pant.pintar();
       if ((pantalla === 'juego' || pantalla === 'fin') && P?.e) {
@@ -266,7 +269,7 @@ export async function empezar(q) {
         e.jugadores = e.jugadores.slice(); if (j && j.estado !== 'perdido') e.jugadores[P.yoI] = { ...j, x: yo.x, z: yo.z, rot: yo.rot, mira: yo.mira, postura: yo.postura, anda: yo.andando, linterna: yo.linterna, voz: yo.voz ?? j.voz };
         if (j) { ambiente(e, j, t, dt); entrada.tactil.pintar({ cine: enCine || negro.puesto, est: j.estado, puesto: yo.puesto?.tipo || null, q: hud.que(), lleva: j.lleva, linterna: yo.linterna, agachado: entrada.agachado(), micro: estadoMicro() === 'si', callado: ajustes.callado }); if (pantalla === 'juego') contar(P.e, t, dt); } precargar(P.e); precargarCine(P.e, P.e.jugadores[P.yoI]); banco.pintar(e, yo, dt); cine.pintar?.(dt); registro.mirar(e); vista.pintar(e, yo, dt); sonido?.pintar?.(e, yo, dt); if (P.e.fin && !finVisto) fin(P.e); calidad.medir(dt, !enCine && document.hasFocus());
         window.__juego = estado; estado.e = e;
-      } else if (vista) { if (pantalla === 'sala' && P?.sala) { medida.pedir(listo.resto && listo.cine !== undefined, dt); medida.cuadro(dt); listosSala.latir(P, t); } tFondo += dt; if (tFondo > 0.03 || medida.midiendo()) { fondo(t, tFondo); tFondo = 0; } }
+      } else if (vista) { if (pantalla === 'sala' && P?.sala) { medida.pedir(listo.resto && listo.cine !== undefined, real); medida.cuadro(real); listosSala.latir(P, t); } tFondo += dt; if (tFondo > 0.03 || medida.midiendo()) { fondo(t, tFondo); tFondo = 0; } }
       fallos = 0;
     } catch (err) { if (fallos++ < 3) console.error('[cliente] cuadro', err); }
   }

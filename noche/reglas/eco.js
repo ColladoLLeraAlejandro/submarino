@@ -29,7 +29,7 @@ export function ruido(e, mapas, lugar, x, z, m, de, o = {}) {
   m *= ayu(e, 'oye') * (1 + 0.15 * pres(e)) * (hondo(e, lugar) ? 0.85 : 1);
   const c = e.eco, r = e.r.eco;
   if (c.lugar === 'fuera') {
-    if (lugar === 'sub' && navegando(e)) e.r.atn = Math.min(120, e.r.atn + m * (o.calla ? 0.05 : 0.45) * aj(e, 'atencion'));
+    if (lugar === 'sub' && navegando(e)) e.r.atn = Math.min(120, e.r.atn + m * (o.calla ? 0.05 : 0.45) * aj(e, 'atencion') * (e.noche && e.tramo < 3 && gente(e) > 4 ? 0.5 : 1));
     else if (lugar === e.parada && m >= 8 && e.t - (r.tb || 0) > 1.2) { r.tb = e.t; r.burro = (r.burro || 0) + (o.calla ? 0.6 : 1); }
     return false;
   }
@@ -102,7 +102,9 @@ function siguienteRonda(e, mapas) {
   if (e.eco.lugar === 'grieta') return nidoDe(mapas, 'grieta');   // quieto en el centro
   const c = e.eco, r = e.r.eco, l = sitios(mapas[c.lugar]), v = r.vistos || (r.vistos = []);
   const gente = e.jugadores.filter((j) => enPie(j) && j.lugar === c.lugar); let mejor = null, nota = -Infinity; let solos = gente; if (gente.length > 3) { const s = (j) => Math.min(...gente.map((o) => (o === j ? 99 : dist(o, j)))); const m = Math.max(...gente.map(s)); solos = m > 6 ? gente.filter((j) => s(j) === m) : gente; }   // con muchos, la zona de quien va solo
-  const k = e.t < (r.calma || 0) ? -1.3 : e.r.aprieta - ayu(e, 'lejos');
+  // Con el corazón ya a bordo no se planta en la salida para siempre: pasado un minuto, la mitad del tiempo ronda lejos. Hay que aprovechar cuando se aparta
+  const deja = e.noche && e.r.despierto && e.r.tfin && e.t - e.r.tfin > 60 && (e.t - e.r.tfin) % 60 < 30;
+  const k = deja || e.t < (r.calma || 0) ? -1.3 : e.r.aprieta - ayu(e, 'lejos');
   const D = inundar(mapas[c.lugar], [c], R_ECO);
   l.forEach((p, i) => {
     if (v.includes(i)) return; const d = D.en(p.x, p.z); if (d < 1.5 || d === Infinity) return; let n = azar(e) * 9 - d * 0.35;
@@ -185,7 +187,7 @@ export function pasoEco(e, dt, mapas) {
       j.x = red(c.x - Math.cos(c.rot) * 0.5); j.z = red(c.z - Math.sin(c.rot) * 0.5);
       if (q === 'llega' || q === 'nada' || T > (e.noche ? 14 : 40)) {
         const s = sitioLibre(mapas[c.lugar], null, c.x, c.z) || c; Object.assign(j, { x: red(s.x), z: red(s.z), estado: 'capullo', hasta: red(e.t + TIEMPO.capullo, 10) }); suceso(e, 'capullo', { i: c.presa });
-        c.presa = null; c.meta = null; r.n = 0; r.u = null; r.calma = e.t + (e.noche ? [0, 48, 46, 60, 85, 100, 110][gente(e)] * (1 - 0.6 * pres(e)) + 8 * e.noche.ayuda : 25); cambia(e, 'ronda');
+        c.presa = null; c.meta = null; r.n = 0; r.u = null; r.calma = e.t + (e.noche ? [0, 48, 46, 60, 85, 100, 110][gente(e)] * (e.r.despierto && !e.r.tfin && !e.noche.ayuda ? 0.25 : 1 - 0.6 * pres(e)) + 8 * e.noche.ayuda : 25); cambia(e, 'ronda');
       }
       break;
     }

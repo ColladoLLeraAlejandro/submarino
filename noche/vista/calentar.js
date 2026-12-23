@@ -13,7 +13,7 @@ export function crearCalentador({ renderer, escena, camara, luces, muestras }) {
   // three pregunta los errores de cada programa al estrenarlo y espera la respuesta (hasta 130 ms); aquí se miran cuando ya están hechos
   renderer.debug.checkShaderErrors = /[?&]depura/.test(location.search);
   // un lienzo de 4x4 con el mismo formato que el de verdad: es parte de lo que la tarjeta prepara
-  const formato = (rt) => (rt ? [rt.samples, rt.texture.type, rt.texture.format, rt.texture.colorSpace, rt.depthBuffer, rt.depthTexture?.type || 0] : [muestras, THREE.HalfFloatType, THREE.RGBAFormat, THREE.NoColorSpace, true, THREE.FloatType]);
+  const formato = (rt) => (rt ? [rt.samples, rt.texture.type, rt.texture.format, rt.texture.colorSpace, rt.depthBuffer, rt.depthTexture?.type || 0] : [typeof muestras === 'function' ? muestras() : muestras, THREE.HalfFloatType, THREE.RGBAFormat, THREE.NoColorSpace, true, THREE.FloatType]);
   const lienzo = (rt) => { const f = formato(rt), k = f.join(); if (!lonas.has(k)) { const l = new THREE.WebGLRenderTarget(4, 4, { samples: f[0], type: f[1], format: f[2], colorSpace: f[3], depthBuffer: f[4], generateMipmaps: false }); if (f[5]) { l.depthTexture = new THREE.DepthTexture(4, 4); l.depthTexture.type = f[5]; } lonas.set(k, l); } return lonas.get(k); };
   // el ritmo puede ser una función: se le pregunta en cada trozo, por si la prisa cambia a mitad
   const vale = (prisa) => (typeof prisa === 'function' ? prisa() : prisa), ritmo = (prisa) => { const p = vale(prisa); return RITMO[p === true ? 'prisa' : p || 'juego']; };

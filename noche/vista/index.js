@@ -21,6 +21,7 @@ import { Noche, ponPiezas, esVuelta } from './noche.js';
 
 const raiz = new URL('../', import.meta.url).href;
 const ALTURA = { pie: 1.62, corre: 1.6, agachado: 1.02, gatas: 0.55 };
+const esDirect3D = (r) => { try { const gl = r.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'); return /direct3d|d3d\d/i.test(String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER))); } catch { return false; } };
 export const NIVELES = [
   { nombre: 'baja', escala: 0.62, pixeles: 1.3e6, muestras: 0, medio: false, puntos: 2, otras: 1, sombra: 512, espejo: 0, pasos: 0, polvo: 250, luz: 512 },
   { nombre: 'media', escala: 0.80, pixeles: 2.1e6, muestras: 2, medio: true, divide: 3, puntos: 3, otras: 2, sombra: 1024, espejo: 0, pasos: 8, polvo: 500 },
@@ -40,10 +41,13 @@ export async function crearVista(contenedor, { calidad = 2, alCargar, mapas = {}
   const vacia = new THREE.Scene(); vacia.background = new THREE.Color(0.012, 0.014, 0.013); cubo.update(renderer, vacia); const envNeutro = pmrem.fromCubemap(cuboRT.texture).texture;
   escena.environment = envNeutro;   // del mismo tamaño que las fotos de las salas: si no, al cambiar de una a otra se recompila
 
-  let nivel = Math.max(0, Math.min(3, calidad | 0)); const MUESTRAS = NIVELES[nivel].muestras;   // no cambian en toda la partida: cambiarlas obliga a la tarjeta a prepararlo todo otra vez
+  let nivel = Math.max(0, Math.min(3, calidad | 0));
+  // El suavizado no cambia en toda la partida (cambiarlo obliga a la tarjeta a prepararlo todo otra vez), salvo en socorro(). En Windows (Direct3D) va sin él: cada cuadro habría que
+  // resolver también la profundidad, y con una Intel integrada «media» iba a 2 imágenes por segundo. Para medirlo allí: ?muestras=0|2|4 y ?medio=0|1 (el pase de oclusión y aire)
+  const P_ = new URLSearchParams(globalThis.location?.search || ''), d3d = esDirect3D(renderer), pideM = P_.get('muestras'), pideMedio = P_.get('medio'); let MUESTRAS = pideM != null && pideM !== '' ? Math.max(0, Math.min(4, +pideM | 0)) : d3d ? 0 : NIVELES[nivel].muestras;
   let escala = 1, libre = false, sinSalas = false, temblor = 0, t = 0, actual = null, expo = 1, ultimo = null, cuadro = 0, mojadoDe = 0, cubierto = false;
   const lugares = new Map(), extras = new Set(), v = new THREE.Vector3(), tronco = new THREE.Frustum(), mTronco = new THREE.Matrix4(), esfera = new THREE.Sphere();
-  const { calentar, hechos, tarjeta } = crearCalentador({ renderer, escena, camara, luces, muestras: MUESTRAS });
+  const { calentar, hechos, tarjeta } = crearCalentador({ renderer, escena, camara, luces, muestras: () => MUESTRAS });
   const mapaDe = async (id) => { if (!mapas[id]) { const r = await fetch(`${raiz}datos/mapas/${id}.json`); if (!r.ok) throw new Error(`sin mapa ${id}`); mapas[id] = await r.json(); } return mapas[id]; };
   const nombreDe = (o) => o.userData?.name || o.name || '';
 
@@ -135,7 +139,7 @@ export async function crearVista(contenedor, { calidad = 2, alCargar, mapas = {}
   // ---- tamaño y calidad
   let ancho = 0, alto = 0;
   function medir(fuerza) { const w = contenedor.clientWidth || 1280, h = contenedor.clientHeight || 720, N = NIVELES[nivel]; let dpr = Math.min(window.devicePixelRatio || 1, 2); dpr = Math.min(dpr, Math.sqrt(N.pixeles / (w * h))); const pw = Math.round(w * dpr), ph = Math.round(h * dpr); if (!fuerza && pw === ancho && ph === alto) return; ancho = pw; alto = ph; renderer.setPixelRatio(1); renderer.setSize(pw, ph, false); camara.aspect = w / h; camara.updateProjectionMatrix();
-    const s = N.escala * escala, a = Math.max(2, Math.round(pw * s)), b = Math.max(2, Math.round(ph * s)); acabado.medir(a, b, pw, ph, { ...N, muestras: MUESTRAS }); acabado.f.uAfila.value = s < 0.95 ? 0.34 : 0.14; acabado.m.uPasos.value = N.pasos; espejo.medir(N.espejo ? Math.round(a / N.espejo) : 0, N.espejo ? Math.round(b / N.espejo) : 0, MUESTRAS); }
+    const s = N.escala * escala, a = Math.max(2, Math.round(pw * s)), b = Math.max(2, Math.round(ph * s)); acabado.medir(a, b, pw, ph, { ...N, ...(pideMedio != null && pideMedio !== '' ? { medio: pideMedio !== '0', divide: N.divide || 3 } : {}), muestras: MUESTRAS }); acabado.f.uAfila.value = s < 0.95 ? 0.34 : 0.14; acabado.m.uPasos.value = N.pasos; espejo.medir(N.espejo ? Math.round(a / N.espejo) : 0, N.espejo ? Math.round(b / N.espejo) : 0, MUESTRAS); }
   function ponCalidad(n) { nivel = Math.max(0, Math.min(3, n | 0)); const N = NIVELES[nivel]; luces.cuantas(N.puntos); luces.tope = N.otras; const l = luces.linterna; if (l.shadow.mapSize.x !== N.sombra) { l.shadow.mapSize.set(N.sombra, N.sombra); l.shadow.map?.dispose(); l.shadow.map = null; } part.polvo.geometry.instanceCount = Math.min(part.maxPolvo, N.polvo); otros.buzos?.calidad?.(nivel); medir(true); }
 
   // medida de tiempo: la tarjeta si se deja, y si no los cuadros
@@ -146,14 +150,14 @@ export async function crearVista(contenedor, { calidad = 2, alCargar, mapas = {}
   // Baja con dos tandas flojas seguidas; vuelve a subir tras un rato bueno y, si al subir no aguanta, espera el doble para volver a probar.
   let flojas = 0, espera = 6, subio = 0, enCine = false, trasCine = 0;
   function ajusta(dt) {
-    if (!automatica || dt > 0.2) return; if (enCine || trasCine > 0) { trasCine -= dt; hist = []; return; } hist.push(dt * 1000); if (hist.length < 90) return; const lentos = hist.filter((x) => x > 24).length / 90; hist = [];
-    if (lentos > 0.15) { calma = 0; if (++flojas < 2) return; flojas = 0; if (subio > 0) espera = Math.min(96, espera * 2); subio = 0; if (escala > 0.72) escala = Math.max(0.7, escala - 0.1); else if (nivel > 0) { escala = 0.9; ponCalidad(nivel - 1); return; } else return; medir(true); }
+    if (!automatica || dt > 0.2) return; if (enCine || trasCine > 0) { trasCine -= dt; hist = []; return; } hist.push(dt * 1000); const suma = hist.reduce((a, b) => a + b, 0); if (hist.length < 90 && suma < 2500) return; const lentos = hist.filter((x) => x > 24).length / hist.length, malo = suma / hist.length > 45; hist = [];   // a pocas imágenes por segundo, 90 cuadros eran medio minuto
+    if (lentos > 0.15) { calma = 0; if (++flojas < 2) return; flojas = 0; if (subio > 0) espera = Math.min(96, espera * 2); subio = 0; if (malo && nivel > 0) { escala = 1; ponCalidad(nivel - 1); return; } if (escala > 0.72) escala = Math.max(0.7, escala - 0.1); else if (nivel > 0) { escala = 0.9; ponCalidad(nivel - 1); return; } else return; medir(true); }
     else { flojas = 0; if (subio > 0) subio--; if (lentos > 0.02) calma = 0; else if (escala < 1 && ++calma > espera) { calma = 0; subio = 8; escala = Math.min(1, escala + 0.1); medir(true); } }
   }
 
   function colocarCamara(yo, dt) {
     const c = yo.camara || { x: yo.x, y: ALTURA[yo.postura] || 1.62, z: yo.z, rot: yo.rot, mira: yo.mira, rol: 0, fov: 74 }; temblor *= Math.exp(-dt * 3.4); const q = temblor * temblor * 0.5 + temblor * 0.12, r = (f, k) => Math.sin(t * f + k) * 0.6 + Math.sin(t * f * 1.73 + k * 2) * 0.4;
-    camara.position.set(c.x + r(31, 1) * q * 0.035, c.y + r(37, 2) * q * 0.05, c.z + r(29, 3) * q * 0.035); camara.rotation.set((c.mira || 0) + r(23, 4) * q * 0.03, -(c.rot || 0) - Math.PI / 2 + r(19, 5) * q * 0.02, -(c.rol || 0) + r(17, 6) * q * 0.05); const n = yo.camara ? null : noche.camara(ultimo, yo, dt, t), fov = (c.fov || 74) + (n?.fov || 0); if (n) { camara.position.x += n.x; camara.position.y += n.y; camara.position.z += n.z; camara.rotation.x += n.mira; camara.rotation.y -= n.rot; camara.rotation.z -= n.rol; } if (Math.abs(camara.fov - fov) > 0.01) { camara.fov = fov; camara.updateProjectionMatrix(); }
+    camara.position.set(c.x + r(31, 1) * q * 0.035, c.y + r(37, 2) * q * 0.05, c.z + r(29, 3) * q * 0.035); camara.rotation.set((c.mira || 0) + r(23, 4) * q * 0.03, -(c.rot || 0) - Math.PI / 2 + r(19, 5) * q * 0.02, -(c.rol || 0) + r(17, 6) * q * 0.05); const n = enCine ? null : noche.camara(ultimo, yo, dt, t, c), fov = (c.fov || 74) + (n?.fov || 0); if (n) { camara.position.x += n.x; camara.position.y += n.y; camara.position.z += n.z; camara.rotation.x += n.mira; camara.rotation.y -= n.rot; camara.rotation.z -= n.rol; } if (Math.abs(camara.fov - fov) > 0.01) { camara.fov = fov; camara.updateProjectionMatrix(); }
   }
 
   // la luz sale de la lente de la linterna que se lleva en la mano, salvo que la lente quede metida en la pared
@@ -184,7 +188,7 @@ export async function crearVista(contenedor, { calidad = 2, alCargar, mapas = {}
     inund.malla.visible = nivelAgua > -1 && !sinSalas && (enSub || miSala?.aire !== false); inund.u.uTinte.value.setRGB(0.075, 0.085, 0.048).multiplyScalar(L.vuelta ? 0.2 : 1); inund.u.uT.value = t % 3600; inund.u.uSube.value += ((nivelAgua > (L.antes ?? -9) + 1e-5 ? 1 : 0) - inund.u.uSube.value) * Math.min(1, dt); L.antes = nivelAgua; inund.u.uY.value += (nivelAgua - inund.u.uY.value) * (inund.u.uY.value < -1 ? 1 : Math.min(1, dt * 3));
     if (yo.andando && nivelAgua > 0 && cuadro % 14 === 0) inund.onda(cam.x, cam.z, t % 3600, 0.8);
     const tapa = piezas.tapa(L), P = L.pozo; pozo.malla.visible = !!P && vis.has(P.sala) && nivelAgua < P.y + 0.02 && !sinSalas; G.uPozo.value.w = 0; if (P) { const fuera = e.eco?.lugar === 'fuera'; const u = pozo.u.uBicho.value; sucesos.sombra = Math.max(0, sucesos.sombra - dt * 0.2); const s = sucesos.sombra; u.set(Math.sin((1 - s) * 6 - 3) * 1.6, (1 - s) * 2.4 - 1.2, s > 0 ? Math.min(1, s * 6) * (fuera ? 1 : 0.8) : 0); const luz = 0.86 + 0.14 * Math.sin(t * 0.7) * Math.sin(t * 0.31); pozo.u.uLuz.value = luz; G.uPozo.value.set(P.x, P.y, P.z, 2.1 * luz * tapa * (1 - 0.5 * u.z)); if (pozo.malla.visible) { if (Math.random() < dt * 0.5) pozo.toca(P.x + (Math.random() - 0.5) * P.r, P.z + (Math.random() - 0.5) * P.r, 0.25, 0.05); pozo.pintar(t % 3600, dt); } }
-    const sueltas = sucesos.pintar(e, yo, dt, t, { L, vis, chorros, fuegos, suelo, nivelAgua }).concat(noche.pintar(e, yo, dt, t, L, otros)); if (noche.sigue) { noche.sigue = false; sucesos.sombra = 1; } otros.buzos?.retroDe?.((i) => noche.retro(i, t));
+    const sueltas = sucesos.pintar(e, yo, dt, t, { L, vis, chorros, fuegos, suelo, nivelAgua }).concat(noche.pintar(e, yo, dt, t, L, otros)); if (noche.sigue) { noche.sigue = false; sucesos.sombra = 1; } otros.buzos?.retroDe?.((i) => noche.retro(i, t), (i) => noche.caido(i, t));
     const lejos = rayo(L.mapa, cam.x, cam.z, Math.cos(rot), Math.sin(rot), abre, cam.y - 0.2, 8) / Math.max(0.35, Math.cos(Math.asin(dir.y))); const techo = dir.y > 0.05 ? ((miSala?.alto || 2.3) - cam.y) / dir.y : dir.y < -0.05 ? cam.y / -dir.y : 20;
     // si el haz da en un cuerpo cercano (pálido), la vista se acostumbra a él y no se quema
     let cuerpo = 1; const mira = (o) => { if (!o || o.lugar !== yo.lugar) return; const dx = o.x - cam.x, dz = o.z - cam.z, d = Math.hypot(dx, dz); if (d < 7 && (dx * Math.cos(rot) + dz * Math.sin(rot)) / (d + 1e-3) > 0.9) cuerpo = Math.min(cuerpo, (d * d + 0.9) * 5 / (bajoAgua ? 300 : 105)); };
@@ -214,9 +218,11 @@ export async function crearVista(contenedor, { calidad = 2, alCargar, mapas = {}
     // deja otra escena (las cinemáticas) lista para pintarse en `rt` sin parones, a trocitos. ritmo: 'juego' · 'menu' · 'prisa'
     calentar: (raiz, cam, { rt = acabado.rt, ritmo = 'juego', solo = null } = {}) => { let e = raiz; while (e.parent) e = e.parent; const pr = (r) => r === 'prisa' || (r === 'menu' && 'menu'); return calentar(raiz, { prisa: typeof ritmo === 'function' ? () => pr(ritmo()) : pr(ritmo), solo, otra: e === escena ? null : { escena: e, camara: cam, rt } }); },
     async lugar(id, e) { if (e) ultimo = e; const L = await preparar(id, true); activar(L); return L; }, preparar, precargar: (id) => preparar(id), actual: () => actual,
-    calidad(n) { escala = 1; ponCalidad(n); }, automatico(b) { automatica = b; }, enCine(b) { enCine = !!b; trasCine = b ? 0 : 1.5; }, temblar(f = 0.5) { temblor = Math.min(1.6, Math.max(temblor, f)); }, camaraLibre(b) { libre = !!b; }, sinSalas(b) { sinSalas = !!b; }, extra(o) { escena.add(o); extras.add(o); return () => { escena.remove(o); extras.delete(o); }; },
+    calidad(n) { escala = 1; ponCalidad(n); },
+    // va a tirones de verdad: abajo del todo y sin suavizado, de golpe
+    socorro() { MUESTRAS = 0; if (cara) { cara.depthTexture?.dispose(); cara.dispose(); cara = null; } escala = 1; hist = []; flojas = 0; ponCalidad(0); }, automatico(b) { automatica = b; }, enCine(b) { enCine = !!b; trasCine = b ? 0 : 1.5; }, temblar(f = 0.5) { temblor = Math.min(1.6, Math.max(temblor, f)); }, camaraLibre(b) { libre = !!b; }, sinSalas(b) { sinSalas = !!b; }, extra(o) { escena.add(o); extras.add(o); return () => { escena.remove(o); extras.delete(o); }; },
     salpicar(x, z, f = 1) { pozo.toca(x, z, 1.6 * f, 0.35); part.salpica(x, actual?.pozo?.y ?? 0.1, z, 60 * f | 0, f); }, resaltar: (n) => resaltador.poner(n),
-    medidas: () => ({ gpu: +med.gpu.toFixed(2), cpu: +med.cpu.toFixed(2), llamadas: med.llamadas, triangulos: med.triangulos, nivel: NIVELES[nivel].nombre, escala, ancho: acabado.w, alto: acabado.h, texturas: renderer.info.memory.textures, megas: megas(), geometrias: renderer.info.memory.geometries }),
+    medidas: () => ({ gpu: +med.gpu.toFixed(2), cpu: +med.cpu.toFixed(2), llamadas: med.llamadas, triangulos: med.triangulos, nivel: NIVELES[nivel].nombre, escala, muestras: MUESTRAS, d3d, ancho: acabado.w, alto: acabado.h, texturas: renderer.info.memory.textures, megas: megas(), geometrias: renderer.info.memory.geometries }),
     destruir() { for (const p of lugares.values()) p.L?.grupo.traverse((o) => { o.geometry?.dispose(); [].concat(o.material || []).forEach((m) => m.dispose()); }); acabado.soltar(); espejo.rt?.dispose(); renderer.dispose(); renderer.domElement.remove(); },
   };
   ponCalidad(nivel);

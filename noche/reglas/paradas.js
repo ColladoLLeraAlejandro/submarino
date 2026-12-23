@@ -2,7 +2,7 @@
 import { inundar, sitioLibre, ve, malla, CELDA } from './mapa.js';
 import { siguiente, enCapullo } from './noche.js';
 import { empiezaVuelta, BOTELLAS } from './vuelta.js';
-import { empiezaPerla, abierta, puestas } from './perla.js';
+import { empiezaPerla, abierta, comoGirar, puestas } from './perla.js';
 import { empiezaGrieta } from './grieta.js';
 import { obliga } from './cuidado.js';
 import { gente, apunta, esNoche, destino, PROF, lim, red, dist, azar, entre, elige, suceso, aj, tiene, enPie, nuevoObjeto, dejar, ponerEn, cosaTipo, PARADAS } from './comun.js';
@@ -67,6 +67,7 @@ export function pasoParada(e, dt, mapas) {
   if (r.ofr) { r.ofr = false; if (e.oferta) r.otra = (r.otra || 0) + 1; else ofrecer(e); }
   if (r.otra > 0 && !e.oferta && e.t > (r.tmo ?? 0) + 1) { r.otra--; ofrecer(e); }
   if (!r.dob && e.oferta && r.traido >= BOTIN_DOBLE[n]) { r.dob = id; otraOferta(e); } if (r.dob && r.dob !== id) r.dob = null;
+  if (entregado(e)) r.tfin ??= red(e.t, 10); else r.tfin = null;
   if (id === 'carmela') {
     // Se deja ver una vez, de refilón, sin entrar
     if (!r.visto && dentro.length && (r.entr || e.objetos.some((o) => o.tipo === 'bateria' && o.de != null) || t > 110) && puedeSusto(e)) { const j = elige(e, dentro), p = refilon(e, mapas, j); if (p) { r.visto = true; suceso(e, 've', { lugar: id, x: p.x, z: p.z }); susto(e); } }
@@ -106,14 +107,14 @@ export function objetivo(e) {
   const cj = e.puertas[e.parada]?.caja; if (entregado(e) && !puedeZarpar(e) && cj && !cj.abierta) return O('caja');
   if (entregado(e)) return puedeZarpar(e) ? (e.oferta && !Object.keys(e.votos).length ? O('mejora') : O('zarpar')) : O('volver', e.jugadores.filter((j) => enPie(j) && j.lugar === 'sub').length, e.jugadores.filter(enPie).length);
   if (e.noche && aBordo(e)) return O('estante'); if (e.noche && e.sub.tapa) return O('abretapa'); if (e.noche?.vuelta) return O('botellas', r.entr, pide(e));
-  if (e.parada === 'perla') { const P = e.puertas.perla; return abierta(e) ? O('cofre', r.entr, pide(e)) : O(P['cerradura-a']?.puesta && P['cerradura-b']?.puesta ? 'girar' : 'llaves', +!!P['cerradura-a']?.puesta + +!!P['cerradura-b']?.puesta, 2); }
+  if (e.parada === 'perla') { const P = e.puertas.perla; return abierta(e) ? O('cofre', r.entr, pide(e)) : O(P['cerradura-a']?.puesta && P['cerradura-b']?.puesta ? comoGirar(e) : 'llaves', +!!P['cerradura-a']?.puesta + +!!P['cerradura-b']?.puesta, 2); }
   if (e.parada === 'grieta') return O('nervios', r.nerv, 3);
   if (e.parada === 'carmela') return O('baterias', r.entr, pide(e));
   if (e.parada === 'cota400') return r.gen ? O('cintas', r.entr, pide(e)) : O('generador');
   return r.pal ? (r.despierto ? O('huir') : O('corazon')) : O('palanca');
 }
 export const TEXTO = {
-  llaves: 'Dos llaves para la cámara', girar: 'Girad las dos casi a la vez', cofre: 'Sacad el cofre', nervios: 'Cortad los nervios del barco',
+  llaves: 'Dos llaves para la cámara', girar: 'Girad una cada uno, casi a la vez', girarsolo: 'Gira las dos: aguantan 40 segundos', girarotro: 'Hace falta otro: que baje a girar la segunda', cofre: 'Sacad el cofre', nervios: 'Cortad los nervios del barco',
   estante: 'Está a bordo: dejadlo en el estante', abretapa: 'Abrid la tapa del pozo', botellas: 'Traed las botellas de aire', decidir: 'Tirad el corazón, o aguantad', caida: '',
   baliza: 'Seguid la baliza', silencio: 'Silencio: que se suelte', echar: 'Llevadlo al pozo con ruido', tapa: '¡Cerrad la tapa!', baterias: 'Traed las baterías', generador: 'Arrancad el generador', cintas: 'Traed la cinta y la batería',
   palanca: 'Soltad la palanca', corazon: 'Arrancad el corazón', huir: 'Al barco con el corazón', rescatar: 'Abrid el capullo', volver: 'Volved al barco', caja: 'Volved, o forzad la caja', mejora: 'Elegid una mejora', zarpar: 'Zarpad desde el timón', lastre: 'Soltad el lastre', espantar: 'Un ping: que se suelte', subir: 'Arriba', fin: '',

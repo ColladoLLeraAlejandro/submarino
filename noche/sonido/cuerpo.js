@@ -7,7 +7,7 @@ export function suelo(e, lugar, mapa, x, z, postura) {
 }
 export function crearCuerpo(X) {
   const pies = new Map(); let aire = 0, dentro = true, tLat = 0, tRopa = 0, aguanto = false, antesEsc = null, susto = 0, giro = 0, rotA = null, conta = 0;
-  const PISA = { paso_moqueta: .62, paso_madera: 1.35, paso_cristal: 1.7 };   // lo que suena manda sobre lo que él oye (reglas/suelos.js)
+  const PISA = { paso_moqueta: 1.3, paso_madera: 2.8, paso_cristal: 4 };   // lo que suena manda sobre lo que él oye (reglas/suelos.js)
   const F = { pie: .34, corre: .62, agachado: .11, gatas: .2 };
   function anda(i, e, lugar, x, z, postura, mio) {
     const p = pies.get(i) || { x, z, lugar, d: 0, n: 0 }; pies.set(i, p); const d = p.lugar === lugar ? Math.hypot(x - p.x, z - p.z) : 0; p.x = x; p.z = z; p.lugar = lugar; if (d > 1.5) return; p.d += d; const paso = ZANCADA[postura] || .74; if (d < 1e-4) { p.d = Math.min(p.d, paso * .55); return; }

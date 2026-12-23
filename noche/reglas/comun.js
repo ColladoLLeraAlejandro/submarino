@@ -53,8 +53,9 @@ export const entre = (e, a, b) => a + (b - a) * azar(e);
 export const elige = (e, l) => l[Math.floor(azar(e) * l.length)];
 
 export function suceso(e, tipo, o = {}) {
+  // n es el orden: por él saben los demás qué han visto ya. Ningún dato puede pisarlo
   const s = { n: ++e.r.n, t: red(e.t, 10), tipo };
-  for (const k in o) if (o[k] !== undefined) s[k] = typeof o[k] === 'number' ? red(o[k]) : o[k];
+  for (const k in o) if (o[k] !== undefined && !(k in s)) s[k] = typeof o[k] === 'number' ? red(o[k]) : o[k];
   e.sucesos.push(s); while (e.sucesos.length > 40 || (e.sucesos.length > 6 && e.sucesos[0].t < e.t - 5)) e.sucesos.shift(); return s;   // los 40 últimos, y nada de hace más de 5 s
 }
 // Cosas que se pueden perder sin romper nada (rutas, relojes de pasos): no viajan por la red

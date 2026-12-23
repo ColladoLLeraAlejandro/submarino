@@ -10,7 +10,7 @@ import { reclamoDe } from './reclamo.js';
 import { corazonEn } from './final.js';
 import { esFinal } from './noche.js';
 import { arrancada } from './vuelta.js';
-import { cerraduras, abierta } from './perla.js';
+import { cerraduras, abierta, cuentan } from './perla.js';
 import { nervios } from './grieta.js';
 import { hilos } from './suelos.js';
 
@@ -68,7 +68,7 @@ export function bot(e, i, mapas, m, nivel = 'sabe') {
   if (!S && m.tSusto === e.t && dE < 7 && rnd(m) < 0.35) { m.vHasta = e.t + 0.9; m.vol = 0.8; }
 
   // Escondido: espera a no oír nada
-  if (j.estado === 'escondido') { O.voz = S ? 0 : O.voz * 0.3; if (e.t - m.tEsc > (S ? 5 : 8) && (!eco || dE > 6)) O.acciones.push({ t: 'salir' }); O.tarea = 'escondido'; return O; }
+  if (j.estado === 'escondido') { m.tEsc ??= e.t; O.voz = S ? 0 : O.voz * 0.3; if (e.t - m.tEsc > (S ? 5 : 8) && (!eco || dE > 6) || (!enSub && j.aire < 25 && e.t - m.tEsc > 2)) O.acciones.push({ t: 'salir' }); O.tarea = 'escondido'; return O; }
   const av = enSub && e.averias.filter((a) => !otros('av' + a.id)).sort((a, b) => dist(a, j) - dist(b, j))[0];
   const arregla = (a) => { pide('av' + a.id); O.corre = dist(a, j) > 5 && c.lugar !== 'sub'; usa(prep(mapa).cosas[a.cosa]); };
   // Peligro
@@ -182,7 +182,9 @@ export function bot(e, i, mapas, m, nivel = 'sabe') {
       if (cap.length && cap.some(([o]) => o.lugar === 'sub')) { if (rescata(cap.filter(([o]) => o.lugar === 'sub'))) return; }
       if (av && t > 5) { arregla(av); return; }
       if (e.sub.agua > 30 && !e.sub.energia.bomba && energia({ bomba: 1, luces: 0 })) return; if (e.sub.agua < 5 && e.sub.energia.bomba && energia({ bomba: 0, luces: 1 })) return;
-      if ((vamos && !cap.length) || !toca || (e.t < (m.harto || 0) && !cap.length)) {
+      // Todo hecho y uno en un capullo abajo: bajan dos, no todo el barco
+      const sobro = n > 3 && vamos && cap.length && (e.jugadores.filter((o) => enPie(o) && o.lugar === id).length > 1 || !(pide('salva0') || pide('salva1')));
+      if ((vamos && !cap.length) || sobro || !toca || (e.t < (m.harto || 0) && !cap.length)) {
         if (puedeZarpar(e) && !(e.oferta && !Object.keys(e.votos).length) && pide('zarpar')) { usa(cosa('timon')); return; }
         if (e.sub.agua > 1 && pide('bomba')) { usa(cosa('bomba')); return; } if (!puedeZarpar(e) && pide('escucha')) { oyeFuera(); return; } ir(cosa(['timon', 'profundidad', 'mapa', 'banco', 'tocadiscos', 'bomba'][i]), { r: 1.6 }); return;
       }
@@ -231,7 +233,7 @@ export function bot(e, i, mapas, m, nivel = 'sabe') {
     if (lleva?.tipo === 'llave') { const c = libres[0]; if (!c) return false; O.tarea = 'llave'; usa(c); return true; }
     if (lleva?.tipo === 'cofre') { O.tarea = 'trae'; usa(sal); return true; }
     const q = e.jugadores.find((o, k) => k !== i && enPie(o) && o.lugar === 'perla' && objeto(e, o.lleva)?.tipo === 'cofre'); if (!lleva && q && pide('escolta')) { if (dist(q, j) > 1.2) ir(q, { r: 1.1 }); return true; }
-    if (!abierta(e) && !libres.length && !lleva) { const g = l.find((c) => !(P[c.id].hasta > e.t) && !otros('c' + c.id)); if (g && pide('c' + g.id)) { const otra = l.find((c) => c !== g), hay = P[otra.id].hasta > e.t || solo() === 1 || e.jugadores.some((o, k) => k !== i && enPie(o) && o.lugar === 'perla' && dist(o, otra) < 2.2); if (ir(g) && (hay || rnd(m) < 0.01)) O.acciones.push({ t: 'usar', id: g.id }); return true; } }
+    if (!abierta(e) && !libres.length && !lleva) { const g = l.find((c) => !(P[c.id].hasta > e.t) && !(cuentan(e) > 1 && l.some((q) => q !== c && P[q.id].quien === i && P[q.id].hasta > e.t)) && !otros('c' + c.id)); if (g && pide('c' + g.id)) { const otra = l.find((c) => c !== g), hay = P[otra.id].hasta > e.t || solo() === 1 || e.jugadores.some((o, k) => k !== i && enPie(o) && o.lugar === 'perla' && dist(o, otra) < 2.2); if (ir(g) && (hay || rnd(m) < 0.01)) O.acciones.push({ t: 'usar', id: g.id }); return true; } }
     return false;
   }
   // Quien se queda a la escucha en una parada oye por dónde anda el Eco y lo dice por la radio

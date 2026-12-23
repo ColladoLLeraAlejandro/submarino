@@ -140,11 +140,12 @@ export async function crearBuzos(cargar) {
   const av = [], obj = new Map(), caps = new Map(), mapas = new Map(); let n = -1, t = 0, nivel = 2; const uCor = { value: 0 };
   const mapa = (l) => { if (!mapas.has(l)) { mapas.set(l, null); fetch(new URL(`../datos/mapas/${l}.json`, import.meta.url)).then((r) => r.json()).then((m) => mapas.set(l, new Map(m.cosas.map((c) => [c.id, c])))).catch(() => {}); } return mapas.get(l); };
   const haz = (cl) => { const o = (gO && piezaDe(gO, cl)) || sustituto(cl); o.traverse((h) => { if (h.isMesh) { h.castShadow = h.receiveShadow = true; if (cl === 'corazon') h.material = latir(h.material, uCor); } }); return o; };
-  let retro = null; function gesto(i, k) { av[i]?.gesto(k); }
+  let retro = null, caido = null; function gesto(i, k) { av[i]?.gesto(k); }
   function pintar(e, yo, dt, voces) {
     dt = Math.min(dt, 0.1); t += dt; const J = e.jugadores || []; uCor.value = t; const ojo = yo && V.set(yo.x, 1.62, yo.z).clone();
     // con mucha gente junta, los detallados son solo los más cercanos, y la sombra también: seis enteros son 350.000 triángulos por pasada
     const aqui = J.map((j, i) => [i, i !== yo?.i && j.lugar === yo?.lugar && j.estado !== 'perdido' && ojo ? Math.hypot(j.x - ojo.x, j.z - ojo.z) - (av[i]?.raiz.visible && !av[i].esLejos ? 0.6 : 0) : 1e3]).sort((a, b) => a[1] - b[1]), juntos = aqui.filter((q) => q[1] < 999).length, orden = []; aqui.forEach(([i], k) => { orden[i] = k; }); const cerca = nivel <= 0 ? 0 : nivel === 1 ? 1 : juntos > 3 ? 2 : 9, sombras = nivel <= 0 ? 1 : nivel === 1 ? 2 : juntos > 3 ? 3 : 9;
+    for (let i = J.length; i < av.length; i++) if (av[i]) { av[i].raiz.visible = false; av[i].prim = true; }   // los del ensayo de carga: con menos de seis se quedaban de pie donde nacieron
     J.forEach((j, i) => {
       const ver = gB && (i !== yo?.i || yo?.verme) && j.lugar === yo?.lugar && j.estado !== 'perdido'; if (!av[i] || av[i].traje !== j.traje) { if (!ver) return; if (av[i]) grupo.remove(av[i].raiz); av[i] = new Buzo(gB, j.traje ?? i); av[i].traje = j.traje; av[i].raiz.name = 'buzo:' + i; grupo.add(av[i].raiz); }
       const b = av[i]; b.raiz.visible = !!ver; if (!ver) { b.prim = true; return; }
@@ -154,6 +155,7 @@ export async function crearBuzos(cargar) {
       else if (j.estado === 'capullo') { ctx.clip = 'capullo'; ctx.fijo = ctx.sinCabeza = true; ctx.ritmo = 0.55 + (voz || 0) * 1.3; ctx.y = 0.06; }
       else if (rescatando(e, i)) { ctx.clip = 'rescatar'; ctx.fijo = true; ctx.pesado = false; ctx.sobre = null; }
       else if (j.usando != null) { const u = String(j.usando), c = mapa(j.lugar)?.get(j.usando), ti = c?.tipo || u.replace(/[\d_-]+$/, ''); const k = /^(jugador:)?\d+$/.test(u) || u.startsWith('rescat') ? 'rescatar' : e.averias?.some((a) => a.cosa === j.usando) ? 'golpear' : USO[ti] || 'usar'; ctx.fijo = true; if (k === 'usar') { ctx.sobre = ctx.pesado ? null : 'usar'; } else if (!(ctx.pesado && k !== 'timon')) { ctx.clip = k; if (k === 'timon') ctx.timon = e.sub?.timon; if (k === 'timon' || k === 'sentado') ctx.sinCabeza = false; } }
+      const su = j.estado === 'vivo' ? caido?.(i) ?? -1 : -1; if (su >= 0) { ctx.fijo = ctx.sinCabeza = true; ctx.pesado = false; ctx.sobre = null; if (su < 0.7) { ctx.clip = 'arrastrado'; ctx.ritmo = 0.12; ctx.rot = b.rotV ?? j.rot; } else if (su < 1.15) { ctx.clip = 'agachado'; } }   // recién soltado: en el suelo, se incorpora y se levanta
       const re = retro?.(i) || 0; if (re) { ctx.x = (ctx.x ?? j.x) - Math.cos(e.eco.rot + Math.PI) * 0.16 * re; ctx.z = (ctx.z ?? j.z) - Math.sin(e.eco.rot + Math.PI) * 0.16 * re; ctx.rot = e.eco.rot + Math.PI; }
       b.pintar(j, e, dt, ctx); b.raiz.rotation.z = 0.24 * re;
       // lo que lleva, colgado entre sus manos
@@ -174,7 +176,7 @@ export async function crearBuzos(cargar) {
       else { q.bote = Math.max(0, (q.bote || 0) - dt * 3.4); const bt = q.bote; q.o.position.set(o.x, (o.y || 0) + Math.abs(Math.sin(bt * 6.3)) * bt * bt * 0.07, o.z); q.o.rotation.set(Math.sin(bt * 17) * bt * 0.10, q.r, Math.cos(bt * 14) * bt * 0.08 - (bt ? 0.08 * bt : 0)); } }
     for (const [id, q] of obj) if (!vivos.has(id)) { grupo.remove(q.o); obj.delete(id); }
   }
-  return { grupo, pintar, gesto, calidad(q) { nivel = q; }, avatar: (i) => av[i], pieza: (cl) => haz(cl), retroDe(f) { retro = f; }, capullos: caps };
+  return { grupo, pintar, gesto, calidad(q) { nivel = q; }, avatar: (i) => av[i], pieza: (cl) => haz(cl), retroDe(f, g) { retro = f; caido = g; }, capullos: caps };
 }
 /** El corazón late: la luz le corre por dentro, de la cámara grande a los tubos. */
 const latidos = new WeakMap(); function latir(mat, u) { if (latidos.has(mat)) return latidos.get(mat); const m = mat.clone(); m.onBeforeCompile = (s) => { s.uniforms.uT = u; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vPl; uniform float uT;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vPl = position; float lt = fract(uT * .82); float gp = exp(-pow((lt - .10) * 13., 2.)) + .6 * exp(-pow((lt - .34) * 12., 2.)); transformed += normal * gp * .0035 * smoothstep(.02, .10, position.y);'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vPl; uniform float uT;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n { float d = length(vPl - vec3(0., .17, 0.)); float l = fract(uT * .82 - d * 1.1); float g = exp(-pow((l - .10) * 9., 2.)) + .6 * exp(-pow((l - .34) * 9., 2.)); totalEmissiveRadiance *= .10 + g * 1.5; }'); }; m.customProgramCacheKey = () => 'corazon'; latidos.set(mat, m); return m; }

@@ -49,12 +49,12 @@ function despierta(e, mapas) {
     if (e.parada === 'gemelo' || e.parada === 'grieta' || N.vuelta) { entraEco(e, mapas, e.parada, nidoDe(mapas, e.parada)); r.eco.calma = e.t + 25; }
   } else if (de === 'bajada') { e.sub.avance = Math.max(MITAD, e.sub.avance); e.sub.energia = { motor: 1, luces: 1, bomba: 0, escucha: 1 }; if (e.tramo === 3 && r.abordaje !== 'pendiente') r.abordaje = 'echado'; e.sub.rumbo = fosa(e); e.sub.prof = (r.desdeB || 0) + (e.sub.meta - (r.desdeB || 0)) * e.sub.avance; }
   else { const pr = e.sub.prof, p = r.desde - (r.desde - r.hasta) * MITAD; empiezaSubida(e, r.desde, r.hasta); e.sub.prof = Math.min(p, pr); e.r.trabas = []; e.r.tsub = e.t + 25; e.sub.rumbo = fosa(e, (r.desde - e.sub.prof) / (r.desde - r.hasta)); }
-  suceso(e, 'devueltos', { n: N.vueltas });
+  suceso(e, 'devueltos', { veces: N.vueltas });
 }
 // Desde «vacío»: otra vez al principio de la última subida
 export function reintentar(e, mapas) {
   if (!e.noche || e.fase !== 'fin' || e.fin !== 'vacio') return false; const N = e.noche; N.vueltas++; N.enEste++; N.ayuda = Math.min(3, N.enEste); N.final = null; N.premios = null; e.fin = null; aBordo(e, mapas); efi(e).eco = {};
-  empiezaSubida(e, e.r.desde, 0); suceso(e, 'devueltos', { n: N.vueltas }); return true;
+  empiezaSubida(e, e.r.desde, 0); suceso(e, 'devueltos', { veces: N.vueltas }); return true;
 }
 
 // ---- El que se pierde solo vuelve pronto
