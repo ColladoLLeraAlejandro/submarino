@@ -1,0 +1,47 @@
+// El barco vivo (y lo que se oye en los pecios). Los quejidos y las gotas salen del reloj de la partida: todos oyen lo mismo a la vez.
+import { salaDe, tipoSala } from './espacio.js';
+const lim = (v, a, b) => (v < a ? a : v > b ? b : v);
+export const dado = (sem, k, c = 0) => { let t = (Math.imul((sem | 0) ^ 0x9e3779b9, 31) + Math.imul(k | 0, 2654435761) + Math.imul(c + 1, 40503)) | 0; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+export function crearBarco(X) {
+  const m = X.espacioMapas.sub, cosa = (tipo, d) => m?.cosas?.find((c) => c.tipo === tipo) || d, sala = (id) => m?.salas?.find((s) => s.id === id), centro = (id, y = 1.4) => { const s = sala(id); return s ? { x: (s.x0 + s.x1) / 2, z: (s.z0 + s.z1) / 2, y } : { x: 0, z: 0, y }; }, S = { lugar: 'sub' };
+  const pozo = { x: 10.1, z: 0, y: .1 }, B = {
+    lento: X.bucle('motor_lento', { ...S, x: 3.5, z: 0, y: .9, ref: 2.6, cae: .75, g: .95, tau: .9, estructura: 26, grupo: 'ambiente' }), fuerte: X.bucle('motor_fuerte', { ...S, x: 3.5, z: 0, y: .9, ref: 2.8, cae: .7, g: .95, tau: .9, estructura: 25, grupo: 'ambiente' }),
+    cuaderna: X.bucle('motor_lento', { g: .11, pb: 190, tau: 1, grupo: 'ambiente' }),   // lo que sube por el suelo, en cualquier sala
+    bomba: X.bucle('bomba', { ...S, ...pick(cosa('bomba', { x: 1, z: -2.5, y: .6 })), ref: 1.8, g: .8, tau: .5, estructura: 24, grupo: 'ambiente' }), tubo: X.bucle('fluorescente', { ...S, ...centro('pasillo', 2.2), ref: 1.6, g: .34, tau: .05, grupo: 'ambiente', hrtf: false }),
+    cuadro: X.bucle('cuadro', { ...S, ...pick(cosa('energia', { x: .4, z: 2.4, y: 1.4 })), ref: .8, g: .25, grupo: 'ambiente', hrtf: false }), bobinas: X.bucle('bobinas', { ...S, ...pick(cosa('escucha', { x: 15, z: 2.4, y: 1.1 })), ref: .7, g: .40, tau: .4, grupo: 'ambiente' }),
+    pozo: X.bucle('agua_pozo', { ...S, ...pozo, ref: 1.9, g: .7, tau: .4, grupo: 'ambiente' }), cadena: X.bucle('cadena_roza', { ...S, ...pozo, y: 2, ref: 1.4, g: .28, tau: 1, grupo: 'ambiente' }),
+    disco: X.bucle('vals', { ...S, ...pick(cosa('tocadiscos', { x: 18, z: 2.6, y: 1 })), ref: 1.5, g: .72, tau: .12, desde: 0, moja: .7, grupo: 'efectos' }), aire: X.bucle('aire_barco', { g: .17, tau: .6, grupo: 'ambiente' }), mar: X.bucle('mar_casco', { g: .11, tau: 1.2, grupo: 'ambiente' }),
+    fondo: X.bucle('mar_fondo', { g: .30, tau: .5, grupo: 'ambiente' }), roto: X.bucle('esfuerzo', { x: 0, z: 0, y: 1, ref: 1.4, g: .5, tau: .08 }), oidos: X.bucle('zumbido_oidos', { g: .5, tau: 1, grupo: 'propio' }), corazon: X.bucle('corazon', { x: 0, z: 0, y: 1, ref: 2, g: .9, tau: .4 }),
+    discoGemelo: X.bucle('vals', { lugar: 'gemelo', x: 18, z: -2, y: 1, ref: 1.4, g: .55, rate: .74, pb: 1500, tau: 1.2, desde: 0, moja: 1.4 }),
+    gramola: X.bucle('vals', { lugar: 'perla', x: 21, z: -2.3, y: 1, ref: 3, cae: .8, g: .85, rate: .9, tau: .35, desde: 0, moja: 1.3 }) };
+  const av = new Map(); let slot = null, gota = null, calmaDisco = 0, rpm = 0, cuerda = .25;
+  function pick(c) { return { x: c.x, z: c.z, y: c.y ?? 1 }; }
+  // un quejido o golpe del casco en un punto, por el metal
+  function casco(k, x, o = {}) { const z = o.z ?? (Math.random() < .5 ? -3 : 3); return X.golpe(k, { x, z, y: 2.4, lugar: X.L.lugar, ref: 3.2, cae: .8, estructura: 8, corte: 2600, ...o }); }
+  function pintar(e, yo, dt, T) {
+    const s = e.sub || {}, en = s.energia || {}, sub = yo.lugar === 'sub', luz = e.luces?.sub ?? 1, mot = en.motor || 0, sordina = e.mejoras?.includes('sordina') ? .42 : 1, navega = e.fase === 'bajada' || e.fase === 'subida', mapa = X.espacioMapas[yo.lugar], sl = salaDe(mapa, yo.x, yo.z), tipo = tipoSala(yo.lugar, sl), prof = lim((s.prof || 0) / 780, 0, 1);
+    rpm += ((mot === 0 ? 0 : (.8 + .32 * lim(s.vel || 0, 0, 1.4))) - rpm) * (1 - Math.exp(-dt / (mot ? 1.6 : 2.6)));   // coge vueltas y las pierde despacio
+    B.lento.nivel = sub && rpm > .12 ? (mot >= 2 ? .25 : 1) * sordina * Math.min(1, rpm * 1.4) : 0; B.lento.rate = Math.max(.35, rpm * (mot >= 2 ? 1.2 : 1)); B.fuerte.nivel = sub && mot >= 2 && navega ? sordina : 0; B.fuerte.rate = lim(.55 + rpm * .45, .5, 1.12); B.cuaderna.nivel = sub && rpm > .12 && tipo !== 'escucha' ? sordina * Math.min(1, rpm) : sub && rpm > .12 ? .18 * sordina : 0; B.cuaderna.rate = B.lento.rate;
+    B.bomba.nivel = sub && en.bomba ? 1 : 0; B.bomba.rate = .92 + .18 * lim((s.agua || 0) / 60, 0, 1); B.tubo.nivel = sub ? luz * (.85 + .15 * Math.sin(X.ctx.currentTime * 3)) : 0; B.cuadro.nivel = sub ? (.4 + .6 * luz) * (1 - T.silencio) : 0; B.bobinas.nivel = sub && en.escucha ? 1 : 0; B.pozo.nivel = sub ? (s.tapa ? .12 : 1) : 0; B.cadena.nivel = sub ? .35 + .65 * lim(s.vel || 0, 0, 1) : 0; B.disco.nivel = sub && s.tocadiscos ? 1 : 0;
+    const muerta = tipo === 'escucha' ? .05 : 1; B.aire.nivel = (sub ? (.35 + .65 * luz) * muerta : sl?.aire ? .38 * muerta : 0); B.mar.nivel = (sub ? (.5 + .8 * prof) * (tipo === 'puente' ? 1.25 : tipo === 'escucha' ? .10 : .8) : sl?.aire ? .55 : 0); B.fondo.nivel = !sub && sl && !sl.aire ? 1 : 0;
+    const v = e.averias || []; for (const a of v) if (!av.has(a.id)) av.set(a.id, a.tipo === 'chispa' ? { chispa: 1 } : X.bucle(a.tipo === 'fuego' ? 'fuego' : 'via_agua', { lugar: 'sub', x: a.x, z: a.z, y: 1.3, ref: 1.7, g: a.tipo === 'fuego' ? .8 : .62, tau: .25 }));
+    for (const [id, q] of av) { const a = v.find((o) => o.id === id); if (q.chispa) { if (!a) av.delete(id); else if (sub && Math.random() < dt * .7) X.golpe('chisporroteo', { lugar: 'sub', x: a.x, z: a.z, y: 1.4, g: .5, ref: 1.6 }); continue; } q.nivel = a && sub ? .45 + .55 * lim(a.prog ?? 1, 0, 1) : 0; q.pintar(dt); if (!a && !q.n) av.delete(id); }
+    const j = e.jugadores || [], tra = (yo.esfuerzo || 0) > 0; B.roto.nivel = tra ? 1 : 0; if (tra) Object.assign(B.roto, { x: yo.x + Math.cos(yo.rot) * .6, z: yo.z + Math.sin(yo.rot) * .6, lugar: yo.lugar });
+    B.oidos.nivel = Math.max(T.silencio * .8, (yo.lugar !== 'sub' ? lim((18 - (j[yo.i]?.aire ?? 100)) / 18, 0, 1) : 0), tipo === 'escucha' && sub && yo.puesto?.tipo !== 'escucha' ? .30 : 0);
+    // el corazón de la baliza y el disco del gemelo (suena despacio, lejos, y se para cuando entras en su sala)
+    const cz = e.objetos?.find((o) => o.tipo === 'corazon' && !o.puesto), porta = cz?.de != null ? j[cz.de] : cz; B.corazon.nivel = cz && porta?.lugar === yo.lugar ? 1 : 0; if (cz && porta) Object.assign(B.corazon, { x: porta.x, z: porta.z, lugar: porta.lugar, rate: 1 + .25 * T.tension });
+    if (yo.lugar === 'gemelo') { const t2 = X.espacioMapas.gemelo?.cosas?.find((c) => c.id === 'tocadiscos'); if (sl?.id === 'camarote') calmaDisco = X.ctx.currentTime + 45; B.discoGemelo.nivel = t2 && !cz?.de && X.ctx.currentTime > calmaDisco && e.eco?.estado !== 'caza' ? 1 : 0; B.discoGemelo.tau = calmaDisco > X.ctx.currentTime ? .05 : 1.5; if (t2) Object.assign(B.discoGemelo, { x: t2.x, z: t2.z, y: t2.y ?? 1 }); } else B.discoGemelo.nivel = 0;
+    // la gramola del salón: coge vueltas al darle cuerda y se muere arrastrándose
+    const gr = yo.lugar === 'perla' && e.puertas?.perla?.gramola?.abierta; cuerda += ((gr ? .91 : .25) - cuerda) * (1 - Math.exp(-dt / (gr ? .4 : .9))); if (yo.lugar === 'perla') { const g = mapa?.cosas.find((c) => c.tipo === 'gramola'); if (g) Object.assign(B.gramola, { x: g.x, z: g.z, y: g.y ?? 1 }); } B.gramola.rate = cuerda * (1 + .006 * Math.sin(X.ctx.currentTime * 3.4)); B.gramola.nivel = yo.lugar === 'perla' ? (gr ? 1 : lim((cuerda - .4) * 2.4, 0, 1)) : 0;
+    for (const k in B) B[k].pintar(dt);
+    // quejidos: cada cuarto de vuelta del reloj se tira el dado; a más fondo y peor casco, más y más graves
+    const k = Math.floor((e.t || 0) / 5); if (slot !== null && k !== slot && T.silencio < .2 && e.fase !== 'fin') {
+      const p = (sub ? .10 + .34 * prof : yo.lugar === 'gemelo' ? .3 : .16) + .25 * (1 - (s.casco ?? 100) / 100), r = dado(e.sem, k), x = dado(e.sem, k, 2) * 28, z = dado(e.sem, k, 3) < .5 ? -2.9 : 2.9, g = (.30 + .4 * prof) * (.6 + .6 * dado(e.sem, k, 4));
+      if (r < p) { const o = { x, z, v: Math.floor(dado(e.sem, k, 5) * 9), g, rate: 1.08 - .3 * prof }; casco('quejido', x, o); if (dado(e.sem, k, 6) < .4) casco(prof > .3 ? 'golpe_casco' : 'tictac_casco', x + 2, { z, g: g * .8, v: 1 + 2 * Math.floor(dado(e.sem, k, 7) * 3), en: 2.2 + 2 * dado(e.sem, k, 8) }); } else if (r < p + .22) casco('tictac_casco', x, { z, g: g * .7, v: k });
+      if (sub && s.vel > .3 && dado(e.sem, k, 9) < .16) X.golpe('cadena', { lugar: 'sub', ...pozo, y: 2.1, g: .22, ref: 1.6 });
+    } slot = k;
+    // goteras con sitio: cada una, su compás
+    const kg = Math.floor((e.t || 0) / .5); if (gota !== null && kg !== gota && (sub || sl?.aire)) (sub ? m?.cosas?.filter((c) => c.tipo === 'grieta') || [] : (mapa?.salas || []).filter((q) => q.aire).map((q) => ({ x: q.x0 + .8, z: q.z0 + .7 }))).forEach((c, i) => { const cada = 5 + Math.floor(dado(e.sem, i, 11) * 9); if ((kg + i) % cada === 0 && dado(e.sem, kg, 20 + i) < .8) X.golpe('gota', { lugar: yo.lugar, x: c.x, z: c.z, y: .1, v: (i * 5 + (dado(e.sem, kg, 40) < .3 ? 1 : 0)) % 12, g: .24, ref: 1.3, moja: 1.8, en: dado(e.sem, kg, 60 + i) * .3 }); }); gota = kg;
+  }
+  return { pintar, casco, B, get rpm() { return rpm; }, calla() { for (const k in B) B[k].nivel = 0; for (const q of av.values()) if (!q.chispa) q.nivel = 0; }, fuera(dt) { for (const k in B) { B[k].nivel = 0; B[k].pintar(dt); } for (const q of av.values()) if (!q.chispa) { q.nivel = 0; q.pintar(dt); } slot = gota = null; } };
+}

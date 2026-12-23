@@ -1,0 +1,29 @@
+{
+  "name": "submarino2",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "jugar": "node servir.mjs",
+    "comprobar": "node herramientas/comprobar.mjs",
+    "foto": "herramientas/turno.sh navegador node herramientas/foto.mjs",
+    "dos": "herramientas/turno.sh navegador node herramientas/prueba-dos.mjs",
+    "teclado": "PARTE=manos herramientas/turno.sh navegador node herramientas/prueba-teclado.mjs && PARTE=puestos herramientas/turno.sh navegador node herramientas/prueba-teclado.mjs && PARTE=barco herramientas/turno.sh navegador node herramientas/prueba-teclado.mjs && PARTE=paseo herramientas/turno.sh navegador node herramientas/prueba-teclado.mjs",
+    "mando": "SOLO=liteD herramientas/turno.sh navegador node herramientas/prueba-mando.mjs && SOLO=liteS herramientas/turno.sh navegador node herramientas/prueba-mando.mjs && SOLO=panel-raro herramientas/turno.sh navegador node herramientas/prueba-mando.mjs && SOLO=panel-liteD herramientas/turno.sh navegador node herramientas/prueba-mando.mjs && SOLO=panel-liteS herramientas/turno.sh navegador node herramientas/prueba-mando.mjs",
+    "dedos": "PARTE=manos herramientas/turno.sh navegador node herramientas/prueba-dedos.mjs && PARTE=puestos herramientas/turno.sh navegador node herramientas/prueba-dedos.mjs && PARTE=barco herramientas/turno.sh navegador node herramientas/prueba-dedos.mjs && TOPE=600 PARTE=aprender herramientas/turno.sh navegador node herramientas/prueba-dedos.mjs",
+    "momentos": "herramientas/turno.sh navegador node herramientas/prueba-momentos.mjs",
+    "partida": "PRISA=8 herramientas/turno.sh navegador node herramientas/prueba-partida.mjs",
+    "partida-dos": "TOPE=300 herramientas/turno.sh navegador node herramientas/prueba-dos-partida.mjs",
+    "contexto": "herramientas/turno.sh navegador node herramientas/prueba-contexto.mjs",
+    "pulsaciones": "CUAL=liteD ATASCO=1 MS=60 herramientas/turno.sh navegador node herramientas/prueba-pulsaciones.mjs && CUAL=liteS ATASCO=1 MS=60 herramientas/turno.sh navegador node herramientas/prueba-pulsaciones.mjs",
+    "caja": "herramientas/turno.sh navegador node herramientas/prueba-caja.mjs",
+    "falta": "herramientas/turno.sh navegador node herramientas/prueba-falta.mjs",
+    "carga": "herramientas/turno.sh navegador node herramientas/prueba-carga.mjs",
+    "espera": "herramientas/turno.sh navegador node herramientas/prueba-espera.mjs",
+    "frio": "CANAL=chrome herramientas/turno.sh navegador node herramientas/prueba-frio.mjs",
+    "choque": "herramientas/turno.sh navegador node herramientas/prueba-choque.mjs",
+    "memoria": "herramientas/turno.sh navegador node herramientas/memoria.mjs",
+    "registro": "herramientas/turno.sh navegador node herramientas/prueba-registro.mjs",
+    "finales": "herramientas/turno.sh navegador node herramientas/prueba-finales.mjs",
+    "empaquetar": "node herramientas/empaquetar.mjs"
+  }
+}
