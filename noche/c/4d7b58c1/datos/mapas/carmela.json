@@ -9,6 +9,7 @@
   {"id": "bodega", "nombre": "Bodega de pescado", "x0": 13.5, "x1": 18.9, "z0": -3.8, "z1": 3.8, "alto": 2.9, "aire": false, "ruido": 0},
   {"id": "rancho", "nombre": "Rancho", "x0": 19.2, "x1": 23.2, "z0": -2.6, "z1": 2.6, "alto": 2.1, "aire": false, "ruido": 0}],
  "solidos": [
+  {"id": "cabo", "x0": 16.56, "x1": 16.74, "z0": 3.3, "z1": 3.64, "alto": 1.1},
   {"id": "motor", "x0": 2.1, "x1": 4.9, "z0": -0.8, "z1": 0.8, "alto": 1.5},
   {"id": "gasoil", "x0": 2.2, "x1": 4.4, "z0": 2.7, "z1": 3.4, "alto": 1.8},
   {"id": "banco", "x0": 2.6, "x1": 4.6, "z0": -3.6, "z1": -3, "alto": 0.9},

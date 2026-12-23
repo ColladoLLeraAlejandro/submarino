@@ -18,6 +18,7 @@ import { Danos } from './danos.js';
 import { Sucesos } from './sucesos.js';
 import { crearApuntar } from './apuntar.js';
 import { Noche, ponPiezas, esVuelta } from './noche.js';
+import { Velo } from './velo.js';
 
 const raiz = new URL('../', import.meta.url).href;
 const ALTURA = { pie: 1.62, corre: 1.6, agachado: 1.02, gatas: 0.55 };
@@ -126,7 +127,7 @@ export async function crearVista(contenedor, { calidad = 2, alCargar, mapas = {}
     L.pozo = null; if (ent) { const nodo = L.piezas.get('cosa:pozo'), x = nodo?.userData || {}; L.pozo = { x: h ? (h.x0 + h.x1) / 2 : ent.x, z: h ? (h.z0 + h.z1) / 2 : ent.z, y: +(x.agua ?? 0.10), r: +(x.radio ?? 0.925), sala: salaEn(L.mapa, ent.x, ent.z)?.id }; pozo.u.uC.value.set(L.pozo.x, L.pozo.y, L.pozo.z, L.pozo.r); pozo.malla.position.set(L.pozo.x, L.pozo.y, L.pozo.z); pozo.malla.scale.setScalar(L.pozo.r); }
     danos.montar(L); medir(true);
   }
-  const danos = new Danos(), sucesos = new Sucesos({ luces, part, pozo, inund, piezas, temblar: (f) => { temblor = Math.max(temblor, f); }, acabado, get L() { return actual; } }), noche = new Noche({ luces, part, temblar: (f) => { temblor = Math.max(temblor, f); }, salpica: (f) => sucesos.chapuzon(f, actual) });
+  const velo = new Velo(escena, luces), danos = new Danos(), sucesos = new Sucesos({ luces, part, pozo, inund, piezas, temblar: (f) => { temblor = Math.max(temblor, f); }, acabado, get L() { return actual; } }), noche = new Noche({ luces, part, temblar: (f) => { temblor = Math.max(temblor, f); }, salpica: (f) => sucesos.chapuzon(f, actual) });
 
   // ---- otros equipos: si faltan, se sigue
   const otros = {};
@@ -199,7 +200,7 @@ export async function crearVista(contenedor, { calidad = 2, alCargar, mapas = {}
     for (const k of ['eco', 'buzos', 'manos', 'mar']) if (otros[k] && !cubierto) try { k === 'mar' && !enSub && !sinSalas ? (otros.mar.grupo.visible = false) : (k === 'mar' && !libre && (otros.mar.grupo.visible = vis.has('puente')), otros[k].pintar(e, yo, dt)); if (k === 'mar') novedadesMar(otros.mar); } catch (err) { if (!otros[k].fallo) { otros[k].fallo = true; console.error(`[vista] ${k}: ${err.stack}`); } }
     // los compañeros pesan 50.000 triángulos cada uno y no se recortan solos: fuera los que no se pueden ver (sala tapada o a la espalda)
     if (otros.buzos && !libre) { camara.updateMatrixWorld(); tronco.setFromProjectionMatrix(mTronco.multiplyMatrices(camara.projectionMatrix, camara.matrixWorldInverse)); for (const g of otros.buzos.grupo.children) if (g.visible && g.name.startsWith('buzo:')) { const s = salaEn(L.mapa, g.position.x, g.position.z); esfera.center.copy(g.position); esfera.center.y += 0.95; esfera.radius = 1.5; if ((s && !vis.has(s.id)) || !tronco.intersectsSphere(esfera)) g.visible = false; } }
-    resaltador.pintar(dt);
+    velo.pintar(L, e, yo, dt, t, camara); resaltador.pintar(dt);
 
     // imagen
     const f = acabado.f, j = e.jugadores?.[yo.i] || {}, aliento = yo.aliento ?? j.aliento ?? 1, ap = (x, m, r) => { x.value += (m - x.value) * Math.min(1, dt * r); };

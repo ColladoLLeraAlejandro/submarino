@@ -102,11 +102,14 @@ function pasoAprender(e, dt, mapas) {
   else if (id === 'a-agacha') { if (j.anda && j.postura === 'agachado') r.ok2 = (r.ok2 || 0) + dt; ya = r.ok2 > 3; }
   else if (id === 'baterias') { h = r.entr; total = 2; ya = r.ap === 8 ? r.entr >= 1 : r.entr >= 2; }
   else if (id === 'a-esconder') {
-    if (e.eco.lugar === 'fuera' && r.k !== 9 && j.lugar === 'carmela') { r.k = 9; const l = mapas.carmela.entradas.slice().sort((a, b) => dist(b, j) - dist(a, j)); entraEco(e, mapas, 'carmela', l[0]); r.eco.calma = e.t + 8; }
+    if (e.eco.lugar === 'fuera' && r.k !== 9 && j.lugar === 'carmela') {   // escondido, entra por la más cercana de las que no caen encima; si no te escondes, a los 12 s, por la más lejana
+      r.ok5 = (r.ok5 || 0) + dt; const l = mapas.carmela.entradas.map((q) => [dist(q, j), q]).sort((a, b) => a[0] - b[0]), es = j.estado === 'escondido' && r.ok3 > 1.5;
+      if (es || r.ok5 > 12) { r.k = 9; entraEco(e, mapas, 'carmela', (es && l.find((q) => q[0] > 3.6) || l.at(-1))[1]); r.eco.calma = e.t + 8; }
+    }
     r.ok3 = j.estado === 'escondido' ? (r.ok3 || 0) + dt : r.ok3 || 0;
     // viene a rondar el escondite, para que se note de qué te escondes; ahí, en la lección, no te saca. Se pasa cuando ha estado encima un momento, o si tarda demasiado
-    if (j.estado === 'escondido' && e.eco.lugar === j.lugar) { r.eco.calma = Math.max(r.eco.calma || 0, e.t + 6); const d = dist(e.eco, j); if (e.eco.estado === 'ronda' && d > 2) e.eco.meta = { x: j.x, z: j.z }; if (d < 3.2) r.ok4 = (r.ok4 || 0) + dt; }
-    ya = r.ok3 > 5 && (r.ok4 > 3 || r.ok3 > 30); if (ya && e.eco.lugar !== 'fuera') { e.eco.meta = null; cambia(e, 'huye'); }
+    if (j.estado === 'escondido' && e.eco.lugar === j.lugar) { r.eco.calma = Math.max(r.eco.calma || 0, e.t + 6); const d = dist(e.eco, j); if (e.eco.estado === 'ronda' && d > 2) e.eco.meta = { x: j.x, z: j.z }; if (d < 1.9) r.ok4 = (r.ok4 || 0) + dt; }
+    ya = r.ok3 > 5 && (r.ok4 > 5.5 || r.ok3 > 30); if (ya && e.eco.lugar !== 'fuera') { e.eco.meta = null; cambia(e, 'huye'); }
   } else if (id === 'volver') { if (!r.toc9) r.toc9 = 1; ya = j.lugar === 'sub'; } else if (id === 'zarpar') ya = false;
   if (ya && r.ap < LECCION.length - 1) r.ap++;
   if (j.estado === 'capullo' && e.t > j.hasta - TIEMPO.capullo + 4) { libera(e, 0, 0, mapas); if (e.eco.lugar !== 'fuera') { e.eco.meta = null; cambia(e, 'huye'); } }

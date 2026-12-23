@@ -73,7 +73,7 @@ export function prepararCapas(raiz, anisotropia = 8) {
       if (m.name === 'oxido' && m.map && !oxido) oxido = { value: m.map };
     }
   });
-  if (!oxido) { const t = new THREE.TextureLoader().load(new URL('../../modelos/tex/oxido_b.webp', import.meta.url).href); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; oxido = { value: t }; }
+  if (!oxido) { const t = new THREE.TextureLoader().load(new URL('../../../../modelos/tex/oxido_b.webp', import.meta.url).href); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; oxido = { value: t }; }
   return raiz;
 }
 // Para quien no tenga su propio onBeforeCompile (pruebas, cine)

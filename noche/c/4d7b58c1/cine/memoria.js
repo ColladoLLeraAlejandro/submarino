@@ -1,7 +1,7 @@
 // Lo que pesan las cinemáticas en la tarjeta solo está mientras se ven. suelta() tira imágenes, mallas y lienzos; traer() los vuelve a poner.
 // Los materiales (y sus programas) se quedan: así volver no recompila nada. Las imágenes se releen de mar.glb y fuera.glb por su nombre.
 import { soltarCopia, releer, reponer, vacia } from '../vista/cargar.js';
-const URLS = ['mar', 'fuera'].map((q) => new URL(`../modelos/${q}.glb`, import.meta.url).href), MAPAS = ['tMap', 'tNor', 'tOrm', 'tEmi', 'tRoca', 'tRocaN', 'tFan', 'tFanN'], fuera = new Map(), propias = new Set(), propiasG = new Set(); let leyendo = null;
+const URLS = ['mar', 'fuera'].map((q) => new URL(`../../../modelos/${q}.glb`, import.meta.url).href), MAPAS = ['tMap', 'tNor', 'tOrm', 'tEmi', 'tRoca', 'tRocaN', 'tFan', 'tFanN'], fuera = new Map(), propias = new Set(), propiasG = new Set(); let leyendo = null;
 // solo se suelta lo que vino en mar.glb y fuera.glb, que es lo único que traer() sabe volver a poner. El Eco y los buzos comparten sus imágenes con el juego: no se tocan
 export const sonMias = (gltf) => gltf.scene.traverse((o) => { if (o.geometry) propiasG.add(o.geometry); for (const m of [].concat(o.material || [])) for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap']) if (m[k]) propias.add(m[k]); });
 const texDe = (raices) => { const s = new Set(); for (const r of raices) r?.traverse?.((o) => { for (const m of [].concat(o.material || [])) for (const k of MAPAS) { const t = m.uniforms?.[k]?.value; if (t?.isTexture) s.add(t); } }); return s; };
@@ -15,7 +15,7 @@ export function suelta(raices, guarda = []) {
   for (const g of geoDe(raices)) if (!noG.has(g) && propiasG.has(g)) g.dispose(); return n;
 }
 async function leer() { const por = new Map(); for (const u of URLS) await saca(u, por); return por; }
-async function saca(u, por) { const d = await (await fetch(u)).arrayBuffer(), v = new DataView(d), n = v.getUint32(12, true), J = JSON.parse(new TextDecoder().decode(new Uint8Array(d, 20, n))); for (const im of J.images || []) { const b = J.bufferViews[im.bufferView]; por.set(`${im.name || ''}#${b.byteLength}`, new Blob([new Uint8Array(d, 28 + n + (b.byteOffset || 0), b.byteLength)], { type: im.mimeType })); } vacia(d); }
+async function saca(u, por) { const d = await (await fetch(u, { cache: 'no-cache' })).arrayBuffer(), v = new DataView(d), n = v.getUint32(12, true), J = JSON.parse(new TextDecoder().decode(new Uint8Array(d, 20, n))); for (const im of J.images || []) { const b = J.bufferViews[im.bufferView]; por.set(`${im.name || ''}#${b.byteLength}`, new Blob([new Uint8Array(d, 28 + n + (b.byteOffset || 0), b.byteLength)], { type: im.mimeType })); } vacia(d); }
 export async function traer(raices) {
   // las comprimidas se guardan en memoria y vuelven al momento; las demás hay que leerlas otra vez del archivo
   const todas = [...texDe(raices)].filter((t) => fuera.has(t)), faltan = todas.filter((t) => !reponer(t) || !fuera.delete(t)); if (!faltan.length) return todas.length;

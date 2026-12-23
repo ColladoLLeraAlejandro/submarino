@@ -98,11 +98,11 @@ function separa(escena) {
 function capas(escena) { const n = new Map(); escena.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) for (const k of MAPAS) if (m[k]?.name) { n.set(m[k], m[k].name); m[k].name = ''; } }); prepararCapas(escena, anisotropia); for (const [t, x] of n) t.name = x; }
 
 // Al publicar, los modelos van también comprimidos: modelos/gz.json dice cuáles y cuánto pesan. En la carpeta de desarrollo no está, y se bajan los normales.
-let comprimidos = null; const deGz = () => (comprimidos ||= fetch(`${raiz}modelos/gz.json`, { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : {})).catch(() => ({})));
+let comprimidos = null; const deGz = () => (comprimidos ||= fetch(`${raiz}../../modelos/gz.json`, { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : {})).catch(() => ({})));
 
 export function cargar(nombre) {
   if (gltfs.has(nombre)) return gltfs.get(nombre);
-  const url = `${raiz}modelos/${nombre}.glb`, p = { c: 0, t: 1 }; pesos.set(nombre, p);
+  const url = `${raiz}../../modelos/${nombre}.glb`, p = { c: 0, t: 1 }; pesos.set(nombre, p);
   const promesa = (async () => {
     const gz = (await deGz())[`${nombre}.glb`], r = await fetch(gz ? url + '.gz' : url, { cache: 'no-cache' });
     if (!r.ok) throw new Error(`falta modelos/${nombre}.glb (${r.status})`);
@@ -111,7 +111,7 @@ export function cargar(nombre) {
     for (;;) { const { done, value } = await lee.read(); if (done) break; trozos.push(value); n += value.length; p.c = Math.min(n, p.t); progreso(); }
     p.c = p.t; progreso();
     let b = new Blob(trozos); for (const x of trozos) vacia(x.buffer); const c = new Uint8Array(await b.slice(0, 2).arrayBuffer()); if (c[0] === 0x1f && c[1] === 0x8b) b = new Response(b.stream().pipeThrough(new DecompressionStream('gzip')));   // si el servidor ya lo ha abierto, llega normal
-    const datos = await b.arrayBuffer(); leyendo = nombre; const gltf = await lector.parseAsync(datos, `${raiz}modelos/`); vacia(datos); vacia(gltf.parser.extensions.KHR_binary_glTF?.body);
+    const datos = await b.arrayBuffer(); leyendo = nombre; const gltf = await lector.parseAsync(datos, `${raiz}../../modelos/`); vacia(datos); vacia(gltf.parser.extensions.KHR_binary_glTF?.body);
     gltf.scene.traverse((o) => { if (!o.isMesh) return; for (const m of [].concat(o.material)) for (const k of ['map', 'normalMap', 'roughnessMap']) if (m[k]) m[k].anisotropy = anisotropia; });
     await pausa(); paso('repetidas', () => repetidas(gltf, nombre)); await pausa(); paso('separa', () => separa(gltf.scene)); await pausa(); paso('capas', () => capas(gltf.scene)); return { scene: gltf.scene, animations: gltf.animations, userData: gltf.userData };   // sin el lector, que retiene el archivo entero
   })();
@@ -131,7 +131,7 @@ export function cargarLuz(lugar, sala) {
   const promesa = (async () => {
     for (const ext of ['webp', 'jpg']) {
       try {
-        const img = await imagen(`${raiz}modelos/luz/${clave}.${ext}`, tope.luz, true);
+        const img = await imagen(`${raiz}../../modelos/luz/${clave}.${ext}`, tope.luz, true);
         const t = new THREE.Texture(img); t.flipY = false; t.channel = 1; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; viste(t); t.needsUpdate = true;
         return t;
       } catch { /* siguiente formato */ }

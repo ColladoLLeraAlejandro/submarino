@@ -16,6 +16,7 @@
   {"id": "montaplatos", "nombre": "Montaplatos", "x0": 18.8, "x1": 22.9, "z0": 7.5, "z1": 8.5, "alto": 0.95, "aire": false, "ruido": 0}
  ],
  "solidos": [
+  {"id": "cabo", "x0": 2.14, "x1": 2.34, "z0": 3.56, "z1": 3.9, "alto": 1.1},
   {"id": "hamacas", "x0": 0, "x1": 0.9, "z0": -5.4, "z1": -3.2, "alto": 1.1},
   {"id": "bote", "x0": 0.0, "x1": 1.2, "z0": 1.7, "z1": 3.8, "alto": 1.5},
   {"id": "chalecos", "x0": 3.8, "x1": 4.6, "z0": -5.2, "z1": -3.6, "alto": 0.9},

@@ -8,7 +8,7 @@ export { ola, foco, apagaFocos, aguaA, FAROS, FOCOS };
 const V = THREE.Vector3, v = (x, y, z) => new V(x, y, z), raiz = new URL('../', import.meta.url).href;
 export function cabo(clima, r = 0.05, x = {}) { const m = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 8, 1, true), material(clima, null, { color: [0.05, 0.05, 0.048], rug: 0.5, met: 0.5, sombra: true, ...x })), d = v(); m.frustumCulled = false; m.entre = (a, b) => { d.subVectors(b, a); const l = d.length(); m.scale.set(r, l, r); m.position.copy(a).addScaledVector(d, 0.5); m.quaternion.setFromUnitVectors(UP, d.normalize()); }; return m; }
 const UP = v(0, 1, 0);
-export const tex = (nombre, color) => imagenDe(`${raiz}modelos/tex/${nombre}.webp`, color, 8);
+export const tex = (nombre, color) => imagenDe(`${raiz}../../modelos/tex/${nombre}.webp`, color, 8);
 
 // ---- superficie: noche de temporal o amanecer
 export async function crearSuperficie(cargar) {

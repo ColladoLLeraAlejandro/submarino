@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 
 export const FOCOS = 6;
-const raizTex = new URL('../arte/mar/tex/', import.meta.url).href, texs = new Map();
+const raizTex = new URL('../../../arte/mar/tex/', import.meta.url).href, texs = new Map();
 const comun = (n, color) => textura('../../../modelos/tex/' + n, color);
 // las imágenes sueltas se leen fuera del hilo de la página, ya del revés como las quiere la tarjeta. imagenes(): cuando han llegado todas las pedidas
 const lee = new THREE.ImageBitmapLoader().setOptions({ imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), llegan = new Set();

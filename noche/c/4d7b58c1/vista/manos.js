@@ -79,7 +79,7 @@ export async function crearManos(cargar, camara) {
     if (j.linterna) { d = 'linterna'; quiereUtil = 'linterna'; }
     if (ob) { if (ob.tipo === 'arpon') { i = d = 'arpon'; quiereUtil = null; } else if (fi.dos) { i = d = 'pesado'; quiereUtil = null; } else i = 'ligero'; }
     const gat = yo.postura === 'gatas'; if (gat && !fi?.dos) { i = d = 'gatas'; vel = yo.andando ? lim((yo.vel || 1) / 1, 0.4, 1.6) : 0; quiereUtil = null; }
-    if (est === 'escondido' || yo.escondido) { i = 'taparse'; d = j.linterna ? 'linterna' : 'abajo'; }
+    if (est === 'escondido' || yo.escondido) { i = 'abajo'; d = j.linterna ? 'linterna' : 'abajo'; }
     if (usa != null && !yo.mango) {
       const ay = /^(jugador:)?\d+$/.test(String(usa)) || String(usa).startsWith('rescat'); let n = ay ? 'rescatar' : USO[tipoCosa(yo.lugar, usa)]; const av = e.averias?.find((a) => a.cosa === usa); if (av) n = av.tipo === 'fuego' ? (ob?.tipo === 'extintor' ? 'extintor' : 'golpear') : av.tipo === 'agua' ? 'tapar' : 'soldar'; if (/^(coger|boton|palanca)$/.test(n) && fi?.dos) n = null;
       if (n === 'volante') { const tt = tipoCosa(yo.lugar, usa) === 'timon' ? e.sub?.timon : e.sub?.planos; fijo = 1 - lim(tt || 0, -1, 1) * 0.98; i = d = n; quiereUtil = null; }
