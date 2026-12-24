@@ -16,7 +16,7 @@ const DICE = { ronda: 'ronda', acecha: 'va a un ruido', escucha: 'SE PREPARA', c
 export function crearCarmela(raiz, mapas, reglas) {
   const n = (c, t = 'div') => { const q = document.createElement(t); q.className = c; raiz.append(q); return q; };
   const enc = n('encargo'), pierde = n('pierde', 'p'), caja = n('plano directo'), oyen = n('oyen', 'p'), carga = n('carga', 'p'), fuera = n('afuera'), lien = document.createElement('canvas'); caja.append(lien); enc.innerHTML = '<b></b><span></span><i><u></u></i>'; const [num, de, barra] = enc.children;
-  let tP = -9, tV = -9, ultCarga = '', ult = -1, fondo = null, tMapa = 0, llama = null, voz = null, salto = -9; const pon = (q, t) => { if (q.textContent !== t) q.textContent = t; };
+  let tP = -9, tV = -9, tDer = -9, ultCarga = '', ult = -1, fondo = null, tMapa = 0, llama = null, voz = null, salto = -9; const pon = (q, t) => { if (q.textContent !== t) q.textContent = t; };
   const W = 1400; let K, X, Z, H; const letra = (g, px) => { g.font = `400 ${px}px ${getComputedStyle(document.documentElement).getPropertyValue('--placa') || 'sans-serif'}`; };
   function base(m) {
     const xs = m.salas.flatMap((s) => [s.x0, s.x1]), zs = m.salas.flatMap((s) => [s.z0, s.z1]), x0 = Math.min(...xs), z0 = Math.min(...zs); K = (W - 120) / (Math.max(...xs) - x0); H = Math.round((Math.max(...zs) - z0) * K + 210); X = (x) => 60 + (x - x0) * K; Z = (z) => 130 + (z - z0) * K; lien.width = W; lien.height = H;
@@ -65,11 +65,12 @@ export function crearCarmela(raiz, mapas, reglas) {
       if (s.tipo === 'golpecosa' && s.menos > 0 && s.lugar === yo.lugar && (s.i === yo.i || Math.hypot(s.x - yo.x, s.z - yo.z) < 9)) { pon(pierde, `−${s.menos}   quedan ${s.queda}`); pierde.classList.remove('ver'); void pierde.offsetWidth; pierde.classList.add('ver'); tP = t; }
       if (s.tipo === 'botin') { pon(pierde, `+${s.mas}`); pierde.classList.remove('ver'); void pierde.offsetWidth; pierde.classList.add('ver', 'bien'); setTimeout(() => pierde.classList.remove('bien'), 1900); salto = t; }
       if (s.tipo === 'llamada') { if (s.trampa) llama = { t: e.t }; else voz = { t: e.t, x: s.x, z: s.z }; if (e.jugadores[yo.i]?.estado === 'perdido') ondas.push({ x: s.x, z: s.z, f: 1.6, t, c: '#ffd98a' }); }
+      if (s.tipo === 'derribo') tDer = e.t; if (s.tipo === 'derribo' && s.lugar === yo.lugar) ayudas.di(`derribo${s.ultimo ? 2 : 1}`, s.i !== yo.i ? `Ha derribado a ${e.jugadores[s.i].nombre}. Está sordo un momento` : s.ultimo ? 'Solo quedas tú. Otro golpe y no hay quien os saque: corre, está sordo' : 'Te ha derribado, y está sordo: corre. La próxima vez se te lleva', t, 6);
       if (s.tipo === 'golpecosa' && s.lugar === yo.lugar && yo.lugar === 'carmela') ayudas.di('golpes', 'Con prisa se golpea. Agachado (C) no', t); if (s.tipo === 'escapa') ayudas.di('juntos', 'Entre dos, sin separarse', t);
       if (s.tipo === 'cogido' && s.i !== yo.i && e.eco.lugar === yo.lugar) ayudas.di('tirale', 'Tírale algo mientras se lo lleva (mantén G) y lo suelta', t, 4);
       if (s.tipo === 'llamatapa' && yo.lugar === 'sub') ayudas.di('tapa', e.jugadores.some((j) => !j.fuera && j.lugar !== 'sub') ? 'Llaman a la tapa. Falta gente: puede ser uno de los vuestros, o él' : 'Llaman a la tapa, y estáis todos dentro', t, 5);
       if (s.tipo === 'aviso' && s.lugar === yo.lugar && Math.hypot(s.x - yo.x, s.z - yo.z) < 9) ayudas.di('aviso', 'Va a lanzarse al último ruido: callado y a un lado', t, 4);
-      if (s.tipo === 'eco' && s.estado === 'aturdido' && e.eco.lugar === yo.lugar) ayudas.di('sordo', 'Se ha quedado sordo un momento: ahora', t, 3);
+      if (s.tipo === 'eco' && s.estado === 'aturdido' && e.t - tDer > 2 && e.eco.lugar === yo.lugar) ayudas.di('sordo', 'Se ha quedado sordo un momento: ahora', t, 3);
     },
     pintar(e, yo, t, { mapa = false, ver = true } = {}) {
       const si = !!e?.carmela && ver; enc.classList.toggle('ver', si); caja.classList.toggle('ver', si && mapa); const est = e?.jugadores?.[yo.i]?.estado; fuera.classList.toggle('ver', si && est === 'perdido' && !e.fin); { const v = yo.voz || 0, a = si && est === 'vivo' && yo.lugar === 'carmela' ? reglas.alcanceVoz(v) : 0; if (a) { tV = t; pon(oyen, a < 3 ? 'Susurras: te oye a 3 pasos' : `Se te oye a ${Math.round(a)} m`); oyen.classList.toggle('alto', a > 9); } oyen.classList.toggle('ver', !!si && t - tV < 0.7); } if (t - tP > 1.8) pierde.classList.remove('ver'); if (!si) return;

@@ -9,24 +9,32 @@ export const META = 300, DOBLE = 2;
 const AQUI = 'carmela', ALC = 1.9, por = (l) => (e) => l[gente(e)];
 export const CAPULLO = 75, RESCATE = 4, MOTOR = 14;
 const V = { ronda: 1.35, busca: 1.7, acecha: 2.1, caza: 5.6, arrastra: 1.9 };
-const AVISO = por([0, 1.45, 1.3, 1.2, 1.1, 1, 0.95]), CALMA = por([0, 45, 38, 34, 30, 27, 25]), ENTRA = por([0, 45, 38, 35, 32, 30, 28]);
-export const SORDO = 3.2, FANTASMA = 9;
+const AVISO = por([0, 2, 1.9, 1.7, 1.5, 1.35, 1.25]), CALMA = por([0, 60, 55, 48, 42, 36, 32]), ENTRA = por([0, 85, 85, 80, 76, 72, 70]), PRONTO = 60;   // nunca antes del primer minuto, por mucho ruido que se haga
+const SOLO = 1.7;   // lo que pesa un gordo llevado por uno solo
+const OIDO = por([0, 0.8, 0.8, 0.85, 0.87, 0.95, 1]), SORDERA = por([0, 5.5, 5.5, 5, 4.8, 3.8, 3.4]), PAGAN = por([0, 1, 1, 1, 1, 0.92, 0.88]);   // con pocos oye algo menos y tarda más en rehacerse
+export const FANTASMA = 9;
 
 // Lo que hay para llevarse. f: lo frágil que es (0..1). Los gordos van entre dos, o a rastras
 export const BOTIN = [
-  { clase: 'cofre', nombre: 'el cofre', valor: 100, f: 0.35, gordo: true, x: 8.4, z: 2.4 },
-  { clase: 'telegrafo', nombre: 'el telégrafo', valor: 80, f: 0.6, gordo: true, x: 21, z: 1.6 },
-  { clase: 'busto', nombre: 'el busto', valor: 70, f: 1, gordo: true, x: 11.75, z: -1.2 },
-  { clase: 'maquina', nombre: 'la máquina de escribir', valor: 55, f: 0.45, gordo: true, x: 2.1, z: 1.1 },
-  { clase: 'acordeon', nombre: 'el acordeón', valor: 60, f: 0.5, gordo: true, x: 4.6, z: -2.6 },
-  { clase: 'cronometro', nombre: 'el cronómetro', valor: 35, f: 0.8, x: 22.9, z: 0.3, y: 1.02 },
-  { clase: 'sextante', nombre: 'el sextante', valor: 30, f: 0.4, x: 5.8, z: 3.05 },
-  { clase: 'botella_barco', nombre: 'el barco en botella', valor: 25, f: 1, x: 12.8, z: 3.2 },
-  { clase: 'caja_musica', nombre: 'la caja de música', valor: 22, f: 0.7, x: 9.2, z: 1.2, y: 0.8 },
-  { clase: 'jaula', nombre: 'la jaula', valor: 18, f: 0.3, x: 19.6, z: -2.2 },
-  { clase: 'lampara', nombre: 'la lámpara', valor: 15, f: 0.8, x: 17.6, z: -1 },
+  { clase: 'cofre', nombre: 'el cofre', valor: 68, f: 0.35, gordo: true, x: 2.1, z: 1.1 },
+  { clase: 'telegrafo', nombre: 'el telégrafo', valor: 58, f: 0.6, gordo: true, x: 21, z: 1.6 },
+  { clase: 'busto', nombre: 'el busto', valor: 52, f: 1, gordo: true, x: 8.4, z: 2.4 },
+  { clase: 'maquina', nombre: 'la máquina de escribir', valor: 42, f: 0.45, gordo: true, x: 11.75, z: -1.2 },
+  { clase: 'acordeon', nombre: 'el acordeón', valor: 52, f: 0.5, gordo: true, x: 4.6, z: -2.6 },
+  { clase: 'cronometro', nombre: 'el cronómetro', valor: 32, f: 0.8, x: 22.9, z: 0.3, y: 1.02 },
+  { clase: 'sextante', nombre: 'el sextante', valor: 26, f: 0.4, x: 5.8, z: 3.05 },
+  { clase: 'botella_barco', nombre: 'el barco en botella', valor: 24, f: 1, x: 12.8, z: 3.2 },
+  { clase: 'caja_musica', nombre: 'la caja de música', valor: 20, f: 0.7, x: 9.2, z: 1.2, y: 0.8 },
+  { clase: 'jaula', nombre: 'la jaula', valor: 16, f: 0.3, x: 19.6, z: -2.2 },
+  { clase: 'lampara', nombre: 'la lámpara', valor: 12, f: 0.8, x: 17.6, z: -1 },
   { clase: 'muneca', nombre: 'la muñeca', valor: 12, f: 0.2, x: 8.9, z: -0.4, y: 0.78 },
   { clase: 'protesis', nombre: 'la pierna de palo', valor: 8, f: 0.1, x: 12.6, z: -2.75 },
+  { clase: 'sextante', valor: 26, f: 0.4, x: 1.5, z: -2.8 },
+  { clase: 'botella_barco', valor: 24, f: 1, x: 22.4, z: -2 },
+  { clase: 'caja_musica', valor: 20, f: 0.7, x: 5.6, z: -0.4 },
+  { clase: 'jaula', valor: 16, f: 0.3, x: 12.2, z: 0.9 },
+  { clase: 'lampara', valor: 12, f: 0.8, x: 14.4, z: -2.6 },
+  { clase: 'muneca', valor: 12, f: 0.2, x: 7.1, z: 3.2 },
 ];
 export const nombreDe = (o) => BOTIN.find((b) => b.clase === o?.clase)?.nombre || 'esto';
 
@@ -36,7 +44,7 @@ export function empieza(e, mapas) {
   e.jugadores.forEach((j, i) => { const q = sitioLibre(m, null, pozo.x + 1.9 + 0.7 * (i % 3), pozo.z + [0.9, 0, -0.9][i % 3] + (i > 2 ? 0.45 : 0), 0.28, 2) || m.salida; Object.assign(j, { x: red(q.x), z: red(q.z), rot: red(Math.atan2(pozo.z - q.z, pozo.x - q.x)) }); });
   atracar(e, mapas, AQUI); e.objetos = []; e.sub.tapa = false; e.r.tav = 1e9; e.luces.sub = 1;
   e.carmela = { base: 0, t0: null, codicia: 0, tapa: 0, motor: 0, como: '', resc: {}, abajo: [] };
-  for (const b of BOTIN) { const q = b.y ? b : sitioLibre(mapas[AQUI], null, b.x, b.z, 0.3, 1.5) || b; nuevoObjeto(e, { tipo: 'chatarra', clase: b.clase, valor: b.valor, v0: b.valor, f: b.f, peso: b.gordo ? 1.4 : 0.15, ...(b.gordo ? { gordo: true } : {}), lugar: AQUI, x: red(q.x), z: red(q.z), y: b.y || 0 }); }
+  for (const b of BOTIN) { const valor = Math.round(b.valor * PAGAN(e)), q = b.y ? b : sitioLibre(mapas[AQUI], null, b.x, b.z, 0.3, 1.5) || b; nuevoObjeto(e, { tipo: 'chatarra', clase: b.clase, valor, v0: valor, f: b.f, peso: b.gordo ? SOLO : 0.15, ...(b.gordo ? { gordo: true } : {}), lugar: AQUI, x: red(q.x), z: red(q.z), y: b.y || 0 }); }
 }
 
 // ================= el botín =================
@@ -45,7 +53,7 @@ function cargas(e, dt, mapas) {
   for (const o of e.objetos) {
     const l = [], eran = o.eran || 0; e.jugadores.forEach((j, i) => { if (j.lleva !== o.id) return; if (j.fuera || j.estado !== 'vivo' || o.puesto || l.length > 1) j.lleva = null; else l.push(i); });
     if (l[1] === o.de) l.reverse(); if (l.length > 1) o.eran = 2; else delete o.eran; if (!l.length && o.de == null && o.de2 == null && !eran) continue;
-    o.de = l[0] ?? null; if (l[1] != null) o.de2 = l[1]; else delete o.de2; if (o.gordo) o.peso = l.length > 1 ? 0.45 : 1.4;
+    o.de = l[0] ?? null; if (l[1] != null) o.de2 = l[1]; else delete o.de2; if (o.gordo) o.peso = l.length > 1 ? 0.45 : SOLO;
     if (!l.length) { alSuelo(e, o, mapas); continue; }
     const a = e.jugadores[l[0]], b = l[1] != null && e.jugadores[l[1]];
     if (eran > 1 && !b) { golpea(e, o, mapas, 0.6, l[0]); continue; }
@@ -74,10 +82,10 @@ export function golpea(e, o, mapas, fuerza, i) {
 function coger(e, i, a, mapas) {
   const j = e.jugadores[i], o = objeto(e, a.id); if (!o || j.lleva || o.puesto || o.lugar !== j.lugar || o.de2 != null || dist(j, o) > ALC + 0.2) return false;
   if (o.de != null) { if (!o.gordo || dist(j, e.jugadores[o.de]) > 2.5) return false; o.de2 = i; } else o.de = i;
-  if (o.gordo) o.peso = o.de2 != null ? 0.45 : 1.4; j.lleva = o.id; suceso(e, 'coge', { i, obj: o.id }); return true;
+  if (o.gordo) o.peso = o.de2 != null ? 0.45 : SOLO; j.lleva = o.id; suceso(e, 'coge', { i, obj: o.id }); return true;
 }
 function soltar(e, i, a, mapas) {
-  const j = e.jugadores[i], o = objeto(e, j.lleva); if (!o) return false; const eran = o.de2 != null; j.lleva = null; if (o.de === i) o.de = o.de2 ?? null; delete o.de2; delete o.eran; if (o.gordo) o.peso = 1.4;
+  const j = e.jugadores[i], o = objeto(e, j.lleva); if (!o) return false; const eran = o.de2 != null; j.lleva = null; if (o.de === i) o.de = o.de2 ?? null; delete o.de2; delete o.eran; if (o.gordo) o.peso = SOLO;
   suceso(e, 'suelta', { i, obj: o.id, fuerte: false }); if (o.de == null) alSuelo(e, o, mapas);
   if (j.postura !== 'agachado') golpea(e, o, mapas, eran ? 0.6 : 0.3, i);
   return true;
@@ -95,9 +103,9 @@ function entrega(e, i, mapas) {
 export const alcanceVoz = (v) => (v <= 0.08 ? 0 : v < 0.26 ? 2.5 : red(5 + 12 * (v - 0.26)));
 export function oye(e, mapas, lugar, x, z, m, de, o = {}) {
   if (!o.calla) suceso(e, 'ruido', { lugar, x, z, m, de }); const c = e.eco, r = e.r.eco, C = e.carmela;
-  if (c.lugar === 'fuera') { if (lugar === AQUI && m >= 8 && r.entra && (r.nb || 0) < 5 && e.t - (r.tb ?? -9) > 1) { r.tb = e.t; r.nb = (r.nb || 0) + 1; r.entra -= 2.5; } return false; }
+  if (c.lugar === 'fuera') { if (lugar === AQUI && m >= 8 && r.entra && (r.nb || 0) < 5 && e.t - (r.tb ?? -9) > 1) { r.tb = e.t; r.nb = (r.nb || 0) + 1; r.entra = Math.max(r.entra - 2.5, C.t0 + PRONTO); } return false; }
   if (c.lugar !== lugar || ['coge', 'arrastra', 'aturdido', 'caza'].includes(c.estado) || de === 'eco') return false;
-  const d = dist(c, { x, z }); if (d > m * (1 + 0.15 * C.codicia)) return false;
+  const d = dist(c, { x, z }); if (d > m * OIDO(e) * (1 + 0.15 * C.codicia)) return false;
   if (r.trampa && d > 4 && m < 12) return false;   // está puesto a la espera
   r.trampa = null; r.tapa = false; r.u = { x: red(x), z: red(z) }; r.tOye = e.t; r.busca = false;
   if (c.estado === 'escucha') { if (d > 0.6) r.fin = Math.max(r.fin, red(e.t + 0.3)); return true; }   // ya va a lanzarse: apunta a lo último que oye. Se le puede despistar tirando algo
@@ -137,19 +145,20 @@ export function pasoBicho(e, dt, mapas) {
       if (q === 'puerta') { const p = e.puertas[L][X.puerta]; p.rota = p.abierta = true; p.golpe = 1; X.cad = 0; suceso(e, 'cede', { lugar: L, id: X.puerta }); c.meta = null; cambia(e, 'aturdido'); break; }
       if (q === 'llega' || q === 'nada' || T > 2.6) { c.meta = null; cambia(e, 'aturdido'); } break;
     }
-    case 'aturdido': if (T > SORDO * (1 - 0.25 * C.codicia)) { r.n = 0; r.golpe = null; r.tOye = e.t; c.meta = null; cambia(e, 'ronda'); } break;   // sordo un momento: ahora o nunca
+    case 'aturdido': if (T > SORDERA(e) * (1 - 0.25 * C.codicia)) { r.n = 0; r.golpe = null; r.tOye = e.t; r.pasa = red(e.t + 4); { const l = sitios(m).sort((a, b) => dist(b, c) - dist(a, c))[0]; c.meta = l ? { x: red(l.x), z: red(l.z) } : null; } cambia(e, 'ronda'); } break;   // sordo un momento: ahora o nunca
     case 'coge': { const j = e.jugadores[c.presa]; if (!j) { cambia(e, 'ronda'); break; } c.rot = Math.atan2(j.z - c.z, j.x - c.x); if (T > 1.5) { c.meta = nido(e, mapas, c); cambia(e, 'arrastra'); } break; }
     case 'arrastra': {
       const j = e.jugadores[c.presa]; if (!j) { cambia(e, 'ronda'); break; } const q = anda(e, mapas, c.meta || (c.meta = nido(e, mapas, c)), V.arrastra, dt, 0.5);
       if (q === 'puerta') { e.puertas[L][X.puerta].abierta = true; X.cad = 0; suceso(e, 'puerta', { lugar: L, id: X.puerta, abierta: true, fuerte: true }); }
       j.x = red(c.x - Math.cos(c.rot) * 0.5); j.z = red(c.z - Math.sin(c.rot) * 0.5);
-      if (q === 'llega' || q === 'nada' || T > 30) { const s = sitioLibre(m, null, c.x, c.z) || c; Object.assign(j, { x: red(s.x), z: red(s.z), estado: 'capullo', hasta: red(e.t + CAPULLO, 10) }); C.resc[c.presa] = 0; (e.r.toc ||= {})[c.presa] = red(e.t, 10); suceso(e, 'capullo', { i: c.presa }); r.guarda = { x: j.x, z: j.z }; c.presa = null; c.meta = null; r.n = 0; r.tOye = e.t; cambia(e, 'ronda'); }   // no se va lejos ni se queda harto
+      if (q === 'llega' || q === 'nada' || T > 30) { const s = sitioLibre(m, null, c.x, c.z) || c; Object.assign(j, { x: red(s.x), z: red(s.z), estado: 'capullo', hasta: red(e.t + CAPULLO, 10) }); C.resc[c.presa] = 0; (e.r.toc ||= {})[c.presa] = red(e.t, 10); suceso(e, 'capullo', { i: c.presa }); r.guarda = { x: j.x, z: j.z }; C.gracia = gente(e) < 3 ? 2 : 1; c.presa = null; { const l = sitios(m).sort((a, b) => dist(b, c) - dist(a, c))[0]; c.meta = l ? { x: red(l.x), z: red(l.z) } : null; } r.n = 0; r.tOye = e.t; cambia(e, 'ronda'); }   // ni harto ni quieto: se va a rondar a la otra punta, y vuelve en cuanto oye algo. Esa es la ventana para el rescate
       break;
     }
   }
+  if (c.estado !== 'caza') for (const j of aqui) if (j.estado === 'vivo' && dist(j, c) < HUECO) { const p = aparta(e, mapas, L, e.jugadores.indexOf(j), j); j.x = red(p.x, 1000); j.z = red(p.z, 1000); }   // al pasar, te echa a un lado
   c.abierto = lim(c.abierto + (abre ? 2.4 : -2.5) * dt, 0, 1);
-  if (c.estado === 'caza') { for (const [i, j] of e.jugadores.entries()) if (!j.fuera && j.lugar === L && (j.estado === 'vivo' ? dist(j, c) < 0.8 && mira(e, mapas, c, j) : j.estado === 'escondido' && r.u && dist(r.u, j) < 0.9 && dist(j, c) < 1.2)) { r.trampa = null; agarra(e, i); return; } }
-  else if (['ronda', 'acecha'].includes(c.estado)) for (const j of aqui) if (j.estado === 'vivo' && dist(j, c) < 1.1 && mira(e, mapas, c, j)) { r.u = { x: j.x, z: j.z }; r.trampa = null; avisa(e, 0.85); return; }   // se topa contigo: se planta antes de atravesarte
+  if (c.estado === 'caza') { for (const [i, j] of e.jugadores.entries()) if (!j.fuera && j.lugar === L && (j.estado === 'vivo' ? dist(j, c) < 0.8 && mira(e, mapas, c, j) : j.estado === 'escondido' && r.u && dist(r.u, j) < 0.9 && dist(j, c) < 1.2)) { r.trampa = null; if (!derriba(e, i, mapas)) agarra(e, i); return; } }
+  else if (['ronda', 'acecha'].includes(c.estado) && e.t > (r.pasa || 0)) for (const j of aqui) if (j.estado === 'vivo' && dist(j, c) < 1.1 && mira(e, mapas, c, j)) { r.u = { x: j.x, z: j.z }; r.trampa = null; avisa(e, 0.85); return; }   // se topa contigo: se planta antes de atravesarte
 }
 const NIDOS = [{ x: 21.6, z: 0 }, { x: 3.4, z: -0.4 }];
 function nido(e, mapas, c) { const n = [...NIDOS].sort((a, b) => dist(b, c) - dist(a, c))[0], q = sitioLibre(mapas[AQUI], null, n.x, n.z, R_ECO, 1.5) || n; return { x: red(q.x), z: red(q.z) }; }
@@ -157,6 +166,14 @@ function siguiente(e, mapas, aqui) {
   const c = e.eco, r = e.r.eco, l = sitios(mapas[AQUI]).filter((p) => dist(p, c) > 1.5); if (r.busca && aqui.length) { const v = aqui.filter((j) => j.estado === 'vivo'), j = v.length ? elige(e, v) : elige(e, aqui), a = azar(e) * 6.28, q = sitioLibre(mapas[AQUI], null, j.x + Math.cos(a) * 1.2, j.z + Math.sin(a) * 1.2, R_ECO, 1.5); if (q) return { x: red(q.x), z: red(q.z) }; }
   const pres = e.jugadores.some((j) => !j.fuera && j.estado === 'capullo'), foco = pres && r.guarda && azar(e) < 0.6 ? r.guarda : aqui.length ? elige(e, aqui) : null, quiere = foco === r.guarda ? 4 : 6 - 3 * e.carmela.codicia;
   let mejor = l[0], nota = -1e9; for (const p of l) { const n = azar(e) * 4 - (foco ? Math.abs(dist(p, foco) - quiere) : 0) - dist(p, c) * 0.1; if (n > nota) { nota = n; mejor = p; } } return { x: red(mejor.x), z: red(mejor.z) };
+}
+// El primer choque de la partida enseña la regla: te derriba, te tira lo que llevas y queda sordo. El siguiente se te lleva.
+// Y al último que queda en pie le perdona un golpe por cada captura: sin él no hay rescate que valga
+function derriba(e, i, mapas) {
+  const C = e.carmela, c = e.eco, j = e.jugadores[i], solo = gente(e) > 1 && !e.jugadores.some((q, k) => k !== i && enPie(q)), primero = !C.derribos;
+  if (!primero && !(solo && C.gracia)) return false; if (solo && C.gracia) C.gracia--; C.derribos = (C.derribos || 0) + 1; const o = objeto(e, j.lleva); if (o) { soltar(e, i, {}, mapas); } j.usando = null; if (j.estado === 'escondido') { j.estado = 'vivo'; j.escondite = null; }
+  const a = Math.atan2(j.z - c.z, j.x - c.x), p = mover(mapas, AQUI, e.puertas[AQUI], j, { x: j.x + Math.cos(a) * 1.4, z: j.z + Math.sin(a) * 1.4 }); j.x = red(p.x); j.z = red(p.z);
+  suceso(e, 'derribo', { i, lugar: AQUI, x: j.x, z: j.z, ultimo: !primero }); e.r.eco.u = null; c.meta = null; cambia(e, 'aturdido'); return true;
 }
 // ----- la trampa: se pone donde no se le ve, calla, y llama con la voz de otro. A quien contesta, no le contesta
 function ponTrampa(e, mapas, aqui) {
@@ -259,15 +276,15 @@ export function botC(e, i, mapas, m, nivel) {
   const mapa = mapas[j.lugar], pu = e.puertas[j.lugar], usa = (tipo, r = 1.2) => { const q = cosaTipo(mapas, j.lugar, tipo); if (dist(j, q) < r) { o.apunta = Math.atan2(q.z - j.z, q.x - j.x); return q; } hacia(q); return null; };
   function hacia(p) { const k = `${j.lugar}${p.x},${p.z}`; if (m.k !== k || e.t > (m.cad || 0)) { m.k = k; m.cad = e.t + 1; const f = sitioLibre(mapa, pu, p.x, p.z, 0.28, 1.5) || p, R = ruta(mapas, j.lugar, pu, j, f, { cerradas: 2 }); m.r = R?.puntos || null; m.n = 1; } if (!m.r) return; while (m.n < m.r.length - 1 && dist(j, m.r[m.n]) < 0.25) m.n++; const q = m.r[Math.min(m.n, m.r.length - 1)]; if (dist(j, q) > 0.12) o.mov = { x: q.x - j.x, z: q.z - j.z };
     for (const d of Object.values(prep(mapa).puertas)) if (d.tipo === 'estanca' && cerrada(pu, d.id) && dist(d, j) < 1.1 && e.t - (m.pu ?? -9) > 1) { m.pu = e.t; o.acciones.push({ t: 'puerta', id: d.id }); } }
-  const lleva = objeto(e, j.lleva), fin = e.valor >= (nivel === 'nuevo' ? META : META + 100) || e.t - (C.t0 ?? e.t) > 540, caido = e.jugadores.findIndex((q) => !q.fuera && q.estado === 'capullo'), abordo = i === e.jugadores.length - 1 && e.jugadores.length > 2;
+  const lleva = objeto(e, j.lleva), fin = e.valor >= (nivel === 'nuevo' ? META : META + 100) || e.t - (C.t0 ?? e.t) > 720, caido = e.jugadores.findIndex((q) => !q.fuera && q.estado === 'capullo'), abordo = i === e.jugadores.length - 1 && e.jugadores.length > 2;
   if (j.lugar === 'sub') {
     const todos = e.jugadores.every((q) => q.fuera || q.estado === 'perdido' || q.lugar === 'sub');
-    if (C.motor) return o; if (fin && (todos || e.t - (C.t0 || 0) > 640)) { if (!e.sub.tapa) { const q = i === 0 || abordo ? usa('tapa') : null; if (q) o.acciones.push({ t: 'usar', id: q.id, dt: 0.05 }); } else if (i === 0 || abordo) { const q = usa('timon'); if (q) o.acciones.push({ t: 'usar', id: q.id, dt: 0.05 }); } return o; }
+    if (C.motor) return o; if (fin && (todos || e.t - (C.t0 || 0) > 800)) { if (!e.sub.tapa) { const q = i === 0 || abordo ? usa('tapa') : null; if (q) o.acciones.push({ t: 'usar', id: q.id, dt: 0.05 }); } else if (i === 0 || abordo) { const q = usa('timon'); if (q) o.acciones.push({ t: 'usar', id: q.id, dt: 0.05 }); } return o; }
     if (fin && caido < 0) return o; if (abordo && caido < 0) return o; const q = usa('pozo'); if (q && !e.sub.tapa) o.acciones.push({ t: 'usar', id: q.id }); return o;
   }
   const d = c.lugar === AQUI ? dist(c, j) : 99, sabe = nivel !== 'nuevo';
   if (d < 9 && c.estado === 'escucha' && sabe) { const u = e.r.eco.u; if (u && dist(u, j) < 2.5) { const l = Math.hypot(u.x - c.x, u.z - c.z) || 1; o.mov = { x: -(u.z - c.z) / l * (i % 2 ? 1 : -1), z: (u.x - c.x) / l * (i % 2 ? 1 : -1) }; o.agacha = dist(c, j) > 2.5; o.corre = !o.agacha; } return o; }
-  const huye = c.estado === 'aturdido'; o.agacha = sabe && d < 6 && !huye; o.corre = huye && d < 6 && (lleva?.peso || 0) < 0.6; if (sabe && d < 3 && !huye) { o.mov = { x: j.x - c.x, z: j.z - c.z }; return o; }
+  const huye = c.estado === 'aturdido'; o.agacha = sabe && d < 6 && !huye; o.corre = huye && d < 6 && (lleva?.peso || 0) < 0.6; if (sabe && d < (huye ? 2 : 3)) { o.mov = { x: j.x - c.x, z: j.z - c.z }; return o; }
   if (caido >= 0 && !lleva && !['coge', 'arrastra'].includes(c.estado)) { const q = e.jugadores[caido]; if (dist(j, q) < 1.3) o.acciones.push({ t: 'rescatar', i: caido, dt: 0.05 }); else hacia(q); return o; }
   if (lleva && lleva.de2 === i) { const q = e.jugadores[lleva.de]; if (q && dist(j, q) > 1.2) o.mov = { x: q.x - j.x, z: q.z - j.z }; return o; }
   if (lleva || fin) { const q = usa('subida'); if (q) o.acciones.push({ t: 'usar', id: q.id }); return o; }

@@ -11,15 +11,18 @@ export const ponerAnisotropia = (n) => { anisotropia = n; };
 
 // Tope de tamaño de las imágenes, según la calidad con la que se arranca: { color, resto }. Las de los cuerpos (se miran de cerca) van con el de color.
 // El muñeco de los jugadores, en un solo sitio: para cambiarlo, otro .glb con los mismos huesos y los mismos nombres de animación que buzo.glb
-export const PERSONAJE = 'buzo';
-const MAPAS = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap'], CUERPOS = new Set(['eco', PERSONAJE, 'manos']);
+// 'trasto' (los chismes con patas) o 'buzo'. Para comparar sin tocar nada: ?personaje=buzo
+export const PERSONAJE = new URLSearchParams(globalThis.location?.search || '').get('personaje') || 'trasto';
+// Los Trastos son tres cuerpos (bidón, botella de aire y caldera zancuda) y llevan sus propias manos; a cada jugador le toca el cuerpo de su puesto: CUERPOS[i % 3]
+export const CUERPOS = PERSONAJE === 'trasto' ? ['trasto', 'trasto-botella', 'trasto-caldera'] : [PERSONAJE], MANOS = PERSONAJE === 'trasto' ? 'manos-trasto' : 'manos';
+const MAPAS = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap'], DE_CERCA = new Set(['eco', ...CUERPOS, MANOS]);
 let tope = { color: 4096, resto: 4096, luz: 4096, fuera: 4096 }; export const ponerTope = (t) => { tope = t; };
 // Las imágenes se leen, se encogen y se comprimen en un hilo aparte (hilo-imagenes.js). La comprimida ocupa la cuarta parte en la tarjeta.
 // Lo que ya no se va a leer se vacía a mano: el navegador tarda en recogerlo y, precargando un pecio, llegaban a juntarse más de 100 MB
 export const vacia = (b) => { try { if (b?.byteLength) b.transfer?.(0); } catch { /* ya se recogerá */ } };
 // Dos interruptores: todas, o solo las de las cinemáticas (así se guardan y no se releen) y las de las salas, menos las láminas con texto.
 // En alta quedan sin comprimir lo que se mira de cerca (manos, Eco, buzos, objetos, textos) y los mapas de luz
-const DE_CINE = new Set(['mar', 'fuera']), DE_SALAS = { has: (n) => !DE_CINE.has(n) && !CUERPOS.has(n) && n !== 'objetos' }, CON_TEXTO = /(^|\/)(papel|cosas)_\w+\.\w+$/;
+const DE_CINE = new Set(['mar', 'fuera']), DE_SALAS = { has: (n) => !DE_CINE.has(n) && !DE_CERCA.has(n) && n !== 'objetos' }, CON_TEXTO = /(^|\/)(papel|cosas)_\w+\.\w+$/;
 let comprime = false, comprimeSalas = false; export const ponerCompresion = (todas, salas = todas) => { comprime = todas; comprimeSalas = salas; if (todas || salas) for (const h of abre()) h.postMessage({ prepara: true }); };
 // convierte la textura en una comprimida: sus niveles ya vienen hechos. close() suelta la copia, como en un ImageBitmap
 function viste(t) {
@@ -41,7 +44,7 @@ let leyendo = '';
 lector.pluginCallbacks.unshift((parser) => {
   const nombre = leyendo, J = parser.json, color = new Set((J.materials || []).map((m) => m.pbrMetallicRoughness?.baseColorTexture?.index)), fuente = (i) => J.textures[i].extensions?.EXT_texture_webp?.source ?? J.textures[i].source, deColor = new Set([...color].filter((i) => i != null).map(fuente)), brillan = new Set((J.materials || []).map((m) => m.emissiveTexture?.index).filter((i) => i != null).map(fuente));
   return { name: 'imagenes_a_su_tamano', loadTexture(i) {
-    const f = fuente(i), max = CUERPOS.has(nombre) ? tope.color : DE_CINE.has(nombre) ? tope.fuera : deColor.has(f) ? tope.color : tope.resto;
+    const f = fuente(i), max = DE_CERCA.has(nombre) ? tope.color : DE_CINE.has(nombre) ? tope.fuera : deColor.has(f) ? tope.color : tope.resto;
     return parser.loadTextureImage(i, f, { isImageBitmapLoader: true, load(url, bien, _, mal) { imagen(new URL(url, location.href).href, max, deColor.has(f) || brillan.has(f), comprime || (comprimeSalas && (DE_CINE.has(nombre) || (DE_SALAS.has(nombre) && !CON_TEXTO.test(J.images[f].uri || ''))))).then(bien, mal); } }).then((t) => { if (!t) return t; const d = t.source.data; if (d?.niveles && DE_CINE.has(nombre) && !guardadas.has(t.source)) { d.guarda = true; guardadas.set(t.source, d.niveles.map((x) => ({ ...x }))); } return viste(t); });
   } };
 });

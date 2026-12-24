@@ -2,6 +2,8 @@
 // crearManos(cargar, camara) → { grupo, pintar(e, yo, dt), gesto(nombre), cual() }
 import * as THREE from 'three';
 import { FICHA, claseDe, piezaDe, rescatando } from './buzos.js';
+import { MANOS } from './cargar.js';
+import { prepararCapas } from '../arte/comun/capas.js';
 
 const V3 = THREE.Vector3, v = new V3(), v2 = new V3(), q = new THREE.Quaternion(), q2 = new THREE.Quaternion(), m4 = new THREE.Matrix4();
 const lim = (x, a, b) => Math.max(a, Math.min(b, x)), suave = (k, dt) => 1 - Math.exp(-k * dt), CAMPO = 66;
@@ -12,7 +14,8 @@ const uEsc = { value: 1.25 }, uReb = { uRebote: { value: new THREE.Color(0, 0, 0
 const hechos = new WeakMap();
 export function deMano(mat) {
   if (hechos.has(mat)) return hechos.get(mat);
-  const m = mat.clone(); m.onBeforeCompile = (s) => {
+  const m = mat.clone(), capas = mat.userData?.capas; m.onBeforeCompile = (s) => {
+    if (capas) { capas(s); s.vertexShader = s.vertexShader.replace(/vParedC = [^;]+;/, 'vParedC = 0.0;'); }   // las manos de Trasto llevan el desgaste por capas del barco (sin chorretones, que van con el mundo)
     s.uniforms.uEscMano = uEsc; s.vertexShader = 'uniform float uEscMano;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n gl_Position.xy *= uEscMano; gl_Position.z = gl_Position.z * 0.08 - gl_Position.w * 0.92;');
     // si un foco queda pegado al guante (la linterna propia) casi no cuenta; a cambio le llega el rebote de lo que alumbra: un filo mojado por delante y otro suave por arriba
     Object.assign(s.uniforms, uReb); s.fragmentShader = 'uniform vec3 uRebote, uCielo;\n' + s.fragmentShader.replace('#include <lights_pars_begin>', THREE.ShaderChunk.lights_pars_begin.replace(/max\(\s*pow\(\s*lightDistance,\s*decayExponent\s*\),\s*0\.01\s*\)/, 'max( pow( lightDistance, decayExponent ), 0.01 ) * mix( 0.03, 1.0, smoothstep( 0.35, 1.1, lightDistance ) )'))
@@ -21,7 +24,7 @@ export function deMano(mat) {
       { IncidentLight rb; rb.visible = true; rb.color = uRebote; rb.direction = normalize( vec3( -0.25, 0.62, -0.75 ) ); RE_Direct( rb, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
         rb.color = uRebote * 0.55; rb.direction = normalize( vec3( 0.85, 0.15, -0.5 ) ); RE_Direct( rb, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
         rb.color = uCielo; rb.direction = normalize( vec3( -0.35, 0.9, 0.35 ) ); RE_Direct( rb, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight ); }`);
-  }; m.customProgramCacheKey = () => 'mano'; hechos.set(mat, m); hechos.set(m, m); return m;
+  }; m.customProgramCacheKey = () => 'mano' + (capas ? mat.userData.pinta : ''); hechos.set(mat, m); hechos.set(m, m); return m;
 }
 const vestir = (o) => { o.traverse((h) => { if (h.isMesh) { h.material = Array.isArray(h.material) ? h.material.map(deMano) : deMano(h.material); h.frustumCulled = false; h.castShadow = false; h.receiveShadow = true; h.renderOrder = 5; } }); return o; };
 
@@ -42,7 +45,7 @@ const DOS = new Set(['volante', 'valvula', 'empujar', 'pesado', 'extintor', 'arp
 
 const LEJOS = 0.17;   // cuánto se estira el brazo para agarrar algo del cuadro: más lejos, la mano tapa menos
 export async function crearManos(cargar, camara) {
-  const g = await cargar('manos'), grupo = new THREE.Group(); grupo.name = 'manos'; const raiz = g.scene; grupo.add(raiz); vestir(raiz);
+  const g = await cargar(MANOS), grupo = new THREE.Group(); grupo.name = 'manos'; const raiz = g.scene; if (MANOS !== 'manos') prepararCapas(raiz); grupo.add(raiz); vestir(raiz);
   const objetos = await cargar('objetos').catch(() => null), I = new Brazo('I', raiz, g.animations), D = new Brazo('D', raiz, g.animations);
   I.pon('libre'); D.pon('abajo'); I.mez.update(0); D.mez.update(0);
   // herramientas en la mano derecha: se colocan mirando adelante en su gesto y ya van pegadas al hueso
